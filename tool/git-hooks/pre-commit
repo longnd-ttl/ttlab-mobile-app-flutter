@@ -1,0 +1,53 @@
+#!/bin/bash
+# Chặn debug log lọt vào commit. Cài một lần: git config core.hooksPath tool/git-hooks
+# Xem quy tắc đầy đủ ở .claude/skills/logging/SKILL.md
+
+fail=0
+added=$(git diff --cached -U0 --diff-filter=ACM -- '*.dart')
+
+check() {
+  local pattern=$1 message=$2
+  local hits
+  hits=$(printf '%s\n' "$added" | grep -nE "^\+[^+].*$pattern" | grep -v '^\+.*// ignore:')
+  if [[ -n "$hits" ]]; then
+    echo "✗ $message"
+    printf '%s\n' "$hits" | sed 's/^/    /'
+    fail=1
+  fi
+}
+
+check '(^|[^.[:alnum:]_])print\(' 'Còn print() trong code — dùng AppLogger.'
+check 'debugPrint\('              'Còn debugPrint() trong code — dùng AppLogger.'
+check "enabledTags = \{[^}]"      'AppLogger.enabledTags chưa rỗng — dọn trước khi commit.'
+
+# AppLogger.d là log tạm — chỉ cho qua khi có "// log-keep:" trên cùng dòng
+# hoặc ngay dòng trên, kèm lý do và thời hạn.
+dlogs=$(git diff --cached -U1 --diff-filter=ACM -- '*.dart' | awk '
+  /^\+\+\+ b\// { file = substr($0, 7); prev = ""; next }
+  /^(---|@@|diff |index |new file|deleted file)/ { prev = ""; next }
+  {
+    if ($0 ~ /^\+/ && $0 ~ /AppLogger\.d\(/ &&
+        $0 !~ /log-keep/ && prev !~ /log-keep/) {
+      printf "%s: %s\n", file, substr($0, 2)
+    }
+    prev = $0
+  }
+')
+if [[ -n "$dlogs" ]]; then
+  echo "✗ Còn AppLogger.d trong diff — log tạm phải xoá trước khi commit."
+  echo "  Nếu thực sự cần giữ, thêm '// log-keep: <lý do + thời hạn>' ngay trên dòng log."
+  printf '%s\n' "$dlogs" | sed 's/^/    /'
+  fail=1
+fi
+
+# Log trong catch rồi đi tiếp: cảnh báo để người commit tự xem lại
+if printf '%s\n' "$added" | grep -qE '^\+.*catch[[:space:]]*\('; then
+  echo "! Diff có thêm catch(...) — kiểm tra lại: chỉ bắt khi thực sự xử lý được lỗi,"
+  echo "  và không bắt trong data/ hay repository/ (skill \`logging\`, luật 1)."
+fi
+
+if [[ $fail -eq 1 ]]; then
+  echo
+  echo "Commit bị chặn. Sửa xong rồi commit lại, hoặc dùng --no-verify nếu thực sự cần."
+  exit 1
+fi

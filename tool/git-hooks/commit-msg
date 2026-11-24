@@ -1,0 +1,44 @@
+#!/bin/bash
+# Kiểm tra định dạng commit message. Cài một lần: git config core.hooksPath tool/git-hooks
+# Xem quy tắc đầy đủ ở .claude/skills/commit-message/SKILL.md
+
+msg_file=$1
+msg=$(grep -v '^#' "$msg_file" | sed -e 's/[[:space:]]*$//' | sed -e '/./,$!d' | sed -e ':a' -e '/^\n*$/{$d;N;ba' -e '}')
+
+case "$msg" in
+  Merge\ *|Revert\ *|fixup!\ *|squash!\ *) exit 0 ;;
+esac
+
+fail=0
+err() { echo "✗ $1"; fail=1; }
+
+if printf '%s\n' "$msg" | grep -qiE '^(co-authored-by:|.*generated with)'; then
+  err 'Có attribution line (Co-Authored-By / Generated with) — xoá đi.'
+fi
+
+lines=$(printf '%s\n' "$msg" | grep -c '')
+[[ $lines -eq 1 ]] || err 'Commit message phải đúng một dòng, không có body hay trailer.'
+
+[[ -n "$msg" ]] || err 'Commit message rỗng.'
+
+first=$(printf '%s\n' "$msg" | head -1)
+[[ "$first" =~ ^[A-Z] ]] || err 'Chữ cái đầu tiên phải viết hoa.'
+[[ "$first" == *. ]] && err 'Không kết thúc bằng dấu chấm.'
+
+if printf '%s' "$msg" | LC_ALL=C grep -q '[^ -~]'; then
+  err 'Có ký tự không phải ASCII — commit message phải viết bằng tiếng Anh.'
+fi
+
+vi_words='sua|xoa|them moi|cap nhat|man hinh|chuc nang|don hang|danh sach|nguoi dung|trang thai|thanh toan|dang nhap|dang xuat|khong|duoc|chua|cua|nhung|tai khoan|giao dien|hien thi|loi'
+if printf '%s' "$msg" | grep -qiE "(^|[^[:alnum:]])($vi_words)([^[:alnum:]]|$)"; then
+  err 'Có từ tiếng Việt không dấu — commit message bắt buộc viết bằng tiếng Anh.'
+fi
+
+if [[ $fail -eq 1 ]]; then
+  echo
+  echo "Message hiện tại:"
+  printf '%s\n' "$msg" | sed 's/^/    /'
+  echo
+  echo "Nhờ Claude đề xuất lại message theo skill commit-message."
+  exit 1
+fi
