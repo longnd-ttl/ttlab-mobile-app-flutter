@@ -1,0 +1,20 @@
+---
+description: Team rules for every task in this repository
+alwaysApply: true
+---
+
+Before doing anything in this repository, read and follow `AGENTS.md` in full
+(@AGENTS.md). It is mandatory for every AI agent and every model, and it
+overrides the defaults of the tool.
+
+- Detailed rules live in `.agents/skills/<skill>/SKILL.md`. Read the skill that
+  matches the task before writing code, as listed in the table in `AGENTS.md`.
+- Start new work with the `feature` or `fixbug` skill.
+- Never run `git commit` or `git push`. Propose a commit message following
+  `.agents/skills/commit-message/SKILL.md` and let the developer commit.
+- Never add `Co-authored-by` or `Generated with` lines to a commit message.
+- When asked to review a branch before push, follow the `team-review` skill:
+  report problems for the developer to fix, never fix or rewrite commits yourself.
+- Before reporting a task as done, run `dart format .`, `flutter analyze`,
+  `dart run tool/check_rules.dart` and `flutter test`, and go through the
+  checklist at the end of `AGENTS.md`.

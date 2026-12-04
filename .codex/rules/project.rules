@@ -1,0 +1,22 @@
+# Commits and pushes are made by the developer after reviewing the diff.
+# The agent only proposes the commit message (see .agents/skills/commit-message).
+
+prefix_rule(
+    pattern = ["git", "commit"],
+    decision = "forbidden",
+    justification = "Do not commit. Propose a one-line English commit message per .agents/skills/commit-message and let the developer run git commit.",
+    match = [
+        "git commit -m 'Add order history screen'",
+        "git commit --amend",
+    ],
+)
+
+prefix_rule(
+    pattern = ["git", "push"],
+    decision = "forbidden",
+    justification = "Do not push. The developer reviews the diff and pushes.",
+    match = [
+        "git push",
+        "git push origin main",
+    ],
+)

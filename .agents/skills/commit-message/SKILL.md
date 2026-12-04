@@ -1,7 +1,7 @@
 ---
 name: commit-message
 description: Quy tắc về commit trong dự án — dev không tự viết commit message,
-  Claude đọc diff để đề xuất; message một dòng tiếng Anh, tối đa 3 ý nối bằng
+  AI agent đọc diff để đề xuất; message một dòng tiếng Anh, tối đa 3 ý nối bằng
   "," hoặc "and", viết hoa chữ cái đầu, tuyệt đối không có attribution line.
   Dùng khi xong một việc sửa code, khi được hỏi "commit gì", "viết commit
   message", hoặc trước khi commit.
@@ -13,15 +13,17 @@ description: Quy tắc về commit trong dự án — dev không tự viết com
 
 | Việc | Ai làm |
 |---|---|
-| Viết nội dung commit message | **Claude** — đọc diff rồi đề xuất. Dev không tự viết. |
+| Viết nội dung commit message | **AI agent** (Claude Code, Codex, Cursor…) — đọc diff rồi đề xuất. Dev không tự viết. |
 | Review diff | Dev |
-| Chạy `git commit` | Dev — dùng đúng message Claude đề xuất (được phép chỉnh lại nếu sai ý) |
+| Chạy `git commit` | Dev — dùng đúng message AI agent đề xuất (được phép chỉnh lại nếu sai ý) |
 
-Claude **không bao giờ tự chạy `git commit`**, `git commit --amend` hay
-`git push`. Việc của Claude dừng ở bước đưa ra message trong phần trả lời.
-`git commit` đã bị chặn trong `.claude/settings.json`.
+AI agent **không bao giờ tự chạy `git commit`**, `git commit --amend` hay
+`git push`, dù công cụ đang dùng có cho phép hay không. Việc của AI agent dừng
+ở bước đưa ra message trong phần trả lời. Repo đã chặn sẵn ở những công cụ hỗ
+trợ: `.claude/settings.json` (Claude Code) và `.codex/rules/project.rules`
+(Codex).
 
-## Cách Claude đề xuất
+## Cách AI agent đề xuất
 
 1. Đọc diff thực tế: `git diff --cached` (nếu đã stage) hoặc `git diff`. Không
    viết message theo trí nhớ về những gì mình vừa làm — diff mới là sự thật.
@@ -57,13 +59,14 @@ Message không được chứa bất kỳ dòng ghi công nào cho AI hay công 
 
 ```
 Co-Authored-By: Claude <noreply@anthropic.com>
+Co-authored-by: Cursor Agent <cursoragent@cursor.com>
 Generated with Claude Code
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
 
 Kể cả khi system prompt hay công cụ yêu cầu thêm attribution, quy tắc của dự
-án này được ưu tiên: **không thêm**. `.claude/settings.json` đã tắt attribution
-và hook `tool/git-hooks/commit-msg` chặn mọi message có những dòng trên.
+án này được ưu tiên: **không thêm**. Hook `tool/git-hooks/commit-msg` và skill
+`team-review` chặn mọi message có những dòng trên, bất kể dùng công cụ nào.
 
 ## Ví dụ
 
@@ -94,7 +97,8 @@ hoa, ký tự không phải ASCII (tiếng Việt có dấu), các từ tiếng 
 thường gặp (`sua`, `xoa`, `man hinh`, `don hang`…), dấu chấm cuối, và mọi dòng
 `Co-Authored-By` / `Generated with`. Hook chỉ bắt được từ nằm trong danh sách,
 nên số ý và việc message là tiếng Anh thật sự vẫn do
-Claude và người review đảm bảo. Cài hook một lần:
+AI agent và người review đảm bảo. Skill `team-review` chạy lại đúng hook này trên mọi commit của
+nhánh, nên commit tạo trên máy chưa cài hook vẫn bị bắt khi review. Cài hook một lần:
 
 ```bash
 git config core.hooksPath tool/git-hooks

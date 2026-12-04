@@ -22,7 +22,7 @@ tiếng Anh**, bao gồm cả phần mô tả hành vi:
 
 Không viết tiếng Việt hay tiếng Nhật ở bất kỳ vị trí nào trong `test/`.
 
-Ngoại lệ duy nhất giống quy tắc ở `CLAUDE.md`: **dữ liệu giả trích nguyên văn**
+Ngoại lệ duy nhất giống quy tắc ở `AGENTS.md`: **dữ liệu giả trích nguyên văn**
 từ API hoặc spec thì giữ nguyên chuỗi gốc, vì đó là dữ liệu chứ không phải lời
 giải thích.
 
@@ -246,7 +246,7 @@ lcov --remove coverage/lcov.info \
 genhtml coverage/lcov_logic.info -o coverage/html
 ```
 
-Trên CI, áp dụng nguyên tắc **không được giảm**: lấy mức coverage hiện tại làm
+Khi review, áp dụng nguyên tắc **không được giảm**: lấy mức coverage hiện tại làm
 mốc, PR mới không được hạ nó xuống. Cách này hiệu quả hơn là đặt ngưỡng cứng
 cao ngay từ đầu.
 

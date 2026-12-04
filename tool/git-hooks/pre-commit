@@ -1,53 +1,37 @@
 #!/bin/bash
-# Chặn debug log lọt vào commit. Cài một lần: git config core.hooksPath tool/git-hooks
-# Xem quy tắc đầy đủ ở .claude/skills/logging/SKILL.md
+# Blocks commits that break the team rules. Install once: git config core.hooksPath tool/git-hooks
+# The team-review skill runs the same format and check_rules steps before push.
+# Full rules: AGENTS.md and .agents/skills/
 
 fail=0
-added=$(git diff --cached -U0 --diff-filter=ACM -- '*.dart')
 
-check() {
-  local pattern=$1 message=$2
-  local hits
-  hits=$(printf '%s\n' "$added" | grep -nE "^\+[^+].*$pattern" | grep -v '^\+.*// ignore:')
-  if [[ -n "$hits" ]]; then
-    echo "✗ $message"
-    printf '%s\n' "$hits" | sed 's/^/    /'
-    fail=1
-  fi
-}
+staged_dart=()
+while IFS= read -r f; do
+  staged_dart+=("$f")
+done < <(git diff --cached --name-only --diff-filter=ACM -- '*.dart' | grep -vE '\.(g|freezed|gr|mocks|config)\.dart$')
 
-check '(^|[^.[:alnum:]_])print\(' 'Còn print() trong code — dùng AppLogger.'
-check 'debugPrint\('              'Còn debugPrint() trong code — dùng AppLogger.'
-check "enabledTags = \{[^}]"      'AppLogger.enabledTags chưa rỗng — dọn trước khi commit.'
+[[ ${#staged_dart[@]} -eq 0 ]] && exit 0
 
-# AppLogger.d là log tạm — chỉ cho qua khi có "// log-keep:" trên cùng dòng
-# hoặc ngay dòng trên, kèm lý do và thời hạn.
-dlogs=$(git diff --cached -U1 --diff-filter=ACM -- '*.dart' | awk '
-  /^\+\+\+ b\// { file = substr($0, 7); prev = ""; next }
-  /^(---|@@|diff |index |new file|deleted file)/ { prev = ""; next }
-  {
-    if ($0 ~ /^\+/ && $0 ~ /AppLogger\.d\(/ &&
-        $0 !~ /log-keep/ && prev !~ /log-keep/) {
-      printf "%s: %s\n", file, substr($0, 2)
-    }
-    prev = $0
-  }
-')
-if [[ -n "$dlogs" ]]; then
-  echo "✗ Còn AppLogger.d trong diff — log tạm phải xoá trước khi commit."
-  echo "  Nếu thực sự cần giữ, thêm '// log-keep: <lý do + thời hạn>' ngay trên dòng log."
-  printf '%s\n' "$dlogs" | sed 's/^/    /'
+if ! unformatted=$(dart format --output=none --set-exit-if-changed "${staged_dart[@]}" 2>&1); then
+  echo "✗ Có file chưa format — chạy: dart format ."
+  printf '%s\n' "$unformatted" | grep '^Changed' | sed 's/^/    /'
   fail=1
 fi
 
-# Log trong catch rồi đi tiếp: cảnh báo để người commit tự xem lại
-if printf '%s\n' "$added" | grep -qE '^\+.*catch[[:space:]]*\('; then
-  echo "! Diff có thêm catch(...) — kiểm tra lại: chỉ bắt khi thực sự xử lý được lỗi,"
-  echo "  và không bắt trong data/ hay repository/ (skill \`logging\`, luật 1)."
+if ! rules=$(dart run tool/check_rules.dart "${staged_dart[@]}" 2>&1); then
+  echo "✗ Vi phạm quy tắc của team (tool/check_rules.dart):"
+  printf '%s\n' "$rules" | sed 's/^/    /'
+  fail=1
+fi
+
+# catch is legitimate in core/network and in controllers, so this only warns.
+if git diff --cached -U0 --diff-filter=ACM -- "${staged_dart[@]}" | grep -qE '^\+.*catch[[:space:]]*\('; then
+  echo "! Diff có thêm catch(...) — kiểm tra lại: chỉ bắt khi thực sự xử lý được lỗi"
+  echo "  (skill \`logging\`, luật 1 và 2)."
 fi
 
 if [[ $fail -eq 1 ]]; then
   echo
-  echo "Commit bị chặn. Sửa xong rồi commit lại, hoặc dùng --no-verify nếu thực sự cần."
+  echo "Commit bị chặn. Sửa xong rồi commit lại. Không dùng --no-verify: skill team-review chạy lại đúng các bước này trước khi push."
   exit 1
 fi

@@ -8,10 +8,12 @@
       "Bash(flutter pub outdated:*)",
       "Bash(dart format:*)",
       "Bash(dart analyze:*)",
-      "Bash(dart run build_runner:*)"
+      "Bash(dart run build_runner:*)",
+      "Bash(dart run tool/check_rules.dart:*)"
     ],
     "deny": [
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(git push:*)"
     ]
   },
   "hooks": {
