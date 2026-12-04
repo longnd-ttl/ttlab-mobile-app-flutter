@@ -1,4 +1,4 @@
-package com.example.tllab_mobile_app_flutter
+package com.example.tllab.flutter
 
 import io.flutter.embedding.android.FlutterActivity
 
