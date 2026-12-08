@@ -22,10 +22,11 @@ Bộ skill gồm hai phần:
 |---|---|---|
 | Bố cục `AGENTS.md` / `CLAUDE.md` / `.agents/skills` / symlink `.claude/skills`, `.codex/`, `.cursor/`, `.claude/settings.json` | ✅ Nguyên vẹn | Không |
 | Skill `commit-message` + hook `tool/git-hooks/commit-msg` | ✅ Nguyên vẹn | Không. Chỉ áp cho commit mới, lịch sử cũ không bị ảnh hưởng |
-| Skill `team-review` | ✅ Gần nguyên vẹn | Bỏ các dòng dành riêng cho Riverpod trong bảng ở bước 4 |
+| Skill `team-review` | ✅ Gần nguyên vẹn | Bỏ các dòng dành riêng cho Riverpod trong bảng ở bước 4. Bước 5 (test-first) tự bỏ qua feature chưa có `FEATURE.md` dùng mã `R<n>`, nên không chặn code cũ |
 | Quy tắc viết comment trong `AGENTS.md` | ✅ Nguyên vẹn | Chỉ áp cho code mới hoặc code đang sửa |
-| Skill `feature`, `fixbug` | ⚠️ Sửa | Nới bước đọc `FEATURE.md` (repo cũ chưa có) và bước viết test tái hiện bug (code cũ thường không test được) |
-| Skill `feature-doc` | ⚠️ Sửa | Không viết bù cho mọi feature. Đụng tới feature nào thì AI agent đọc code viết nháp `FEATURE.md`, dev xác nhận quy tắc nghiệp vụ |
+| Skill `feature`, `fixbug` | ⚠️ Sửa | Nới bước đọc `FEATURE.md` (repo cũ chưa có). `fixbug` bắt test tái hiện đỏ trước khi sửa: code cũ không tách được dependency thì không viết nổi unit test, AI agent đi theo bước 6 (báo lỗi nằm ở đâu, chờ dev quyết) thay vì viết test giả |
+| Skill `test-first` | ⚠️ Giữ quy trình, sửa ví dụ | Bốn pha (quy tắc từ spec, hợp đồng API, test đỏ, code xanh) và phần đối chiếu test case QC dùng được cho mọi dự án. Viết lại pha 3 theo state management thật: khung code ném `UnimplementedError`, cách chạy codegen, cách kiểm loại lỗi trong test. Với dự án maintain, chỉ áp cho code mới hoặc phần đã tách ra được để test |
+| Skill `feature-doc` | ⚠️ Sửa | Không viết bù cho mọi feature. Đụng tới feature nào thì AI agent đọc code viết nháp `FEATURE.md` và đánh mã `R<n>` cho từng quy tắc, dev xác nhận quy tắc nghiệp vụ. Điểm code cũ làm mà không rõ có đúng ý BA không thì ghi thành giả định `A<n>` |
 | Skill `logging`, `unit-testing` | ⚠️ Giữ nguyên tắc, sửa ví dụ | Đổi logger, exception, cách mock cho khớp hạ tầng thật của dự án |
 | Skill `new-feature`, `api-integration`, `riverpod-state` | ❌ Viết lại | Theo kiến trúc và state management thật (ví dụ `riverpod-state` thành `bloc-state`). Lấy feature viết tốt nhất trong repo làm mẫu |
 | `tool/check_rules.dart` | ❌ Không dùng nguyên được | Xem mục Rủi ro |
@@ -89,5 +90,6 @@ quản lý state cùng tồn tại trong một codebase tệ hơn giữ nguyên 
 4. **Sửa `check_rules.dart` và hook `pre-commit`** sang chế độ kiểm tra theo
    diff và có file cấu hình. Format toàn repo một lần trước khi bật hook.
 5. **Bổ sung `FEATURE.md` dần:** feature nào được động tới thì viết cho feature
-   đó.
+   đó. Từ lúc feature có `FEATURE.md` với mã `R<n>`, mọi thay đổi tiếp theo của
+   nó đi theo `test-first`.
 6. Cập nhật `ONBOARDING.md` theo `AGENTS.md` mới.

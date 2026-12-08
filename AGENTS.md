@@ -25,6 +25,7 @@ khi viết dòng code đầu tiên**, không viết theo trí nhớ.
 | Việc đang làm | Skill phải đọc |
 |---|---|
 | Tạo feature / màn hình mới | `new-feature` (kéo theo cả 5 skill dưới) |
+| Làm chức năng từ spec của BA, đối chiếu test case QC | `test-first` |
 | Thêm hoặc sửa API, viết model từ JSON | `api-integration` |
 | Viết hoặc sửa provider, controller, state | `riverpod-state` |
 | Viết `try/catch`, log, xử lý lỗi | `logging` |
@@ -60,13 +61,16 @@ không.
 /feature màn hình lịch sử đơn hàng, lọc theo tháng, có phân trang
 ```
 
-1. AI agent đọc `AGENTS.md` và 7 skill, rồi **hỏi lại** phần còn thiếu: API nào,
-   trạng thái rỗng hiển thị gì, lỗi mạng xử lý ra sao, mỗi trang bao nhiêu item.
-2. Bạn trả lời. Chưa trả lời thì chưa có code — đây là bước quan trọng nhất,
-   đừng bảo "cứ làm đi".
-3. AI agent dựng `data` / `repository` / `presentation`, tạo `FEATURE.md`, viết
-   unit test (happy / error / boundary), rồi chạy build_runner, format,
-   analyze, test.
+1. AI agent đọc `AGENTS.md` và 8 skill, rút từ spec của BA ra quy tắc `R<n>`,
+   điểm chưa rõ `A<n>` kèm giả định, danh sách tên test, và **hỏi lại** phần
+   còn thiếu: API nào, trạng thái rỗng hiển thị gì, lỗi mạng xử lý ra sao.
+2. Bạn duyệt danh sách và trả lời, điểm chưa rõ thì hỏi BA. Chưa duyệt thì chưa
+   có code — đây là bước quan trọng nhất, đừng bảo "cứ làm đi".
+3. AI agent tạo `FEATURE.md`, dựng khung `data` / `repository` /
+   `presentation`, viết unit test và cho thấy test **đỏ**. Bạn chạy
+   `git add test/` để khoá test. AI agent viết code cho tới khi test xanh mà
+   không sửa `test/`, rồi chạy build_runner, format, analyze, test. Chi tiết:
+   skill `test-first`.
 4. Bạn review theo thứ tự: `FEATURE.md` trước (hiểu luồng), rồi mới tới diff code.
 
 **Fix một bug:**
@@ -79,7 +83,10 @@ không.
 2. AI agent **nêu nguyên nhân gốc và chờ bạn xác nhận**. Đọc kỹ đoạn này: nếu
    nguyên nhân nghe như "thêm null check cho chắc" thì là đang che triệu chứng,
    bắt tìm lại.
-3. AI agent sửa code và viết unit test tái hiện bug (fail trên code cũ).
+3. AI agent viết unit test tái hiện bug và chạy trên code **chưa sửa** để cho
+   thấy test **đỏ**. Test xanh nghĩa là nguyên nhân gốc sai, phải tìm lại. Bạn
+   chạy `git add test/` để khoá test, rồi AI agent mới sửa code cho xanh mà
+   không sửa `test/`.
 4. Nếu bug làm đổi quy tắc nghiệp vụ, AI agent thêm một dòng vào mục **Lịch sử
    thay đổi** trong `FEATURE.md` kèm ngày, git username và lý do.
 
@@ -351,7 +358,7 @@ Cursor và code viết tay.
 |---|---|---|
 | `tool/git-hooks/pre-commit` | `git commit` trên máy đã cài hook | format, `dart run tool/check_rules.dart` trên file staged, log tạm |
 | `tool/git-hooks/commit-msg` | `git commit` trên máy đã cài hook | định dạng commit message, attribution line |
-| Skill `team-review` | dev gọi trước khi push / tạo PR | format, analyze, `check_rules`, test, commit message (sơ sài, chữ ký AI), quy tắc máy không bắt được |
+| Skill `team-review` | dev gọi trước khi push / tạo PR | format, analyze, `check_rules`, test, commit message (sơ sài, chữ ký AI), test-first (test truy về `R<n>`, test bị nới, fix bug thiếu test), quy tắc máy không bắt được |
 
 `dart run tool/check_rules.dart` kiểm tra: `print` / `debugPrint`, `AppLogger.d` không có
 `// log-keep:`, `enabledTags` khác rỗng, `try/catch` trong `data/` và

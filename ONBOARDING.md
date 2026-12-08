@@ -34,8 +34,9 @@ câu hỏi của AI agent, review kết quả và tự commit.
 | 2 | `AGENTS.md` → **Kiến trúc thư mục**, **Luồng dữ liệu** | Tầng `data` → `repository` → `presentation`, cái gì nằm ở đâu, import theo chiều nào |
 | 3 | `AGENTS.md` → **Quy tắc code chung**, **Log và xử lý lỗi**, **Quy tắc viết comment** | Những điều sẽ bị chặn khi review |
 | 4 | `.agents/skills/feature`, `fixbug`, `team-review` | Ba lệnh dùng hằng ngày và AI agent làm gì ở từng bước |
-| 5 | `.agents/skills/commit-message` | Định dạng commit message, vì sao commit bị hook chặn |
-| 6 | `.agents/skills/feature-doc` và `template.md` | Cách đọc và duyệt `FEATURE.md` |
+| 5 | `.agents/skills/test-first` | Cách làm chức năng test-first: từ spec của BA ra quy tắc và test đỏ trước khi có code, làm gì khi BE chưa xong, khi QC gửi test case. Đọc kèm mục **Test-first khi chưa có test case của QC** bên dưới |
+| 6 | `.agents/skills/commit-message` | Định dạng commit message, vì sao commit bị hook chặn |
+| 7 | `.agents/skills/feature-doc` và `template.md` | Cách đọc và duyệt `FEATURE.md`: mã quy tắc `R<n>`, giả định `A<n>` |
 
 Các skill còn lại là tài liệu tra cứu. AI agent tự đọc chúng mỗi lần làm việc.
 Bạn lướt qua một lượt, rồi mở lại đúng skill đó khi review tới phần code tương
@@ -53,10 +54,32 @@ Bạn lướt qua một lượt, rồi mở lại đúng skill đó khi review t
 
 | Việc | Gõ (Codex dùng `$` thay `/`) | Bạn phải làm |
 |---|---|---|
-| Làm chức năng mới | `/feature <mô tả>` | Trả lời đủ các câu AI agent hỏi trước khi nó viết code. Không trả lời "cứ làm đi" |
-| Sửa bug | `/fixbug <mã ticket> <mô tả>` | Đọc nguyên nhân gốc AI agent đưa ra và xác nhận. Nguyên nhân kiểu "thêm null check cho chắc" là che triệu chứng, bắt tìm lại |
+| Làm chức năng mới | `/feature <mô tả, kèm spec của BA>` | Duyệt danh sách quy tắc và danh sách test AI agent đưa ra, hỏi BA các điểm chưa rõ. Không trả lời "cứ làm đi". Xem test đỏ rồi chạy `git add test/` |
+| Nhận bộ test case từ QC | `/test-first qc <file test case>` | Test case mâu thuẫn với `FEATURE.md` thì hỏi BA, không tự chọn bên đúng |
+| Sửa bug | `/fixbug <mã ticket> <mô tả>` | Đọc nguyên nhân gốc AI agent đưa ra và xác nhận. Nguyên nhân kiểu "thêm null check cho chắc" là che triệu chứng, bắt tìm lại. Xem test tái hiện đỏ trên code chưa sửa rồi chạy `git add test/`. AI agent báo "không phải bug" (đúng theo giả định, hoặc spec không nói tới) thì hỏi BA |
 | Review trước khi push | `/team-review` | Tự sửa từng lỗi trong báo cáo, gọi lại tới khi kết luận **ĐẠT** |
 | Commit | — | Lấy message AI agent đề xuất ở cuối câu trả lời, tự chạy `git commit -m "<message>"` |
+
+### Test-first khi chưa có test case của QC
+
+Không cần chờ QC. Unit test của dev viết từ spec của BA, test case của QC tới
+sau thì dùng để đối chiếu. Khi gọi `/feature`, AI agent đi qua các bước sau,
+mỗi chỗ có **Bạn** là chỗ nó dừng lại chờ bạn:
+
+1. AI agent đọc spec, đưa ra quy tắc `R<n>`, điểm chưa rõ `A<n>` kèm giả định,
+   và danh sách tên test. **Bạn** duyệt, sửa, và hỏi BA các điểm `A<n>`. BA
+   chưa trả lời kịp thì giữ giả định, việc vẫn đi tiếp.
+2. BE chưa xong cũng không sao: chỉ cần App và BE chốt hợp đồng API (endpoint,
+   JSON mẫu). Test mock tầng `data`, không gọi server thật.
+3. AI agent tạo `FEATURE.md`, dựng khung code, viết test và chạy cho thấy test
+   **đỏ**. **Bạn** xem kết quả rồi chạy `git add test/` để khoá test.
+4. AI agent viết code cho tới khi test **xanh**, không được sửa file nào trong
+   `test/`. Sau đó `git diff test/` phải rỗng; có thay đổi thì hỏi lý do.
+5. BA trả lời một giả định: gọi lại AI agent để cập nhật `FEATURE.md`, và sửa
+   test rồi code nếu câu trả lời khác giả định.
+6. QC gửi test case: gọi `/test-first qc <file>`. AI agent chia từng case thành:
+   đã có test, cần thêm test, mâu thuẫn với quy tắc (**bạn** hỏi BA), hoặc chỉ
+   kiểm UI (để QC kiểm).
 
 Thứ tự review kết quả của AI agent: đọc `lib/features/<feature>/FEATURE.md`
 trước để nắm luồng, rồi mới đọc diff code.
@@ -91,6 +114,11 @@ Không dùng `git commit --no-verify` để lách hook. Repo không có CI, nên
 | `// log-keep: <lý do + thời hạn>` | Đặt ngay trên một `AppLogger.d` để được giữ lại khi commit |
 | `AppLogger.enabledTags` | Danh sách tag được in log khi debug, phải để rỗng khi commit |
 | `.agents/skills/` | Bản gốc duy nhất của bộ skill. Sửa skill thì sửa ở đây |
+| `R<n>` | Mã một quy tắc nghiệp vụ trong `FEATURE.md`. Tên `group` trong unit test bắt đầu bằng mã này |
+| `A<n>` | Giả định đang dùng cho một điểm spec chưa rõ hoặc hợp đồng API chưa chốt, chờ BA / BE xác nhận |
+| Hợp đồng API | Endpoint, request, JSON response mẫu và mã lỗi mà App và BE đã thống nhất. Đủ để viết test khi BE chưa xong |
+| Test đỏ / xanh | Test fail / pass. Test-first: test phải đỏ trước khi có code, rồi viết code cho xanh |
+| Mốc khoá test | `git add test/` sau khi xem test đỏ. Từ đó `git diff test/` cho thấy AI agent có sửa test hay không |
 
 ## 6. Lệnh thường dùng
 

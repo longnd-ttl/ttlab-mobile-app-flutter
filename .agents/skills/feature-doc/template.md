@@ -7,6 +7,8 @@
 - **Đối tượng sử dụng:** <user đã đăng nhập / khách / admin>
 - **Màn hình:** <liệt kê các màn hình thuộc feature>
 - **Trạng thái:** <đang phát triển / đã phát hành từ bản x.y.z>
+- **Spec gốc:** <link hoặc tên tài liệu spec của BA, kèm phiên bản>
+- **Test case QC:** <link bộ test case / chưa có>
 
 ## Luồng chức năng
 
@@ -42,10 +44,10 @@ sequenceDiagram
 
 ## API sử dụng
 
-| Endpoint | Method | Hàm ở `data` | Dùng ở |
-|---|---|---|---|
-| `/x` | GET | `XApi.fetchX()` | `XRepository.getX()` |
-| `/x/{id}` | GET | `XApi.fetchXDetail()` | `XRepository.loadXPage()` |
+| Endpoint | Method | Hàm ở `data` | Dùng ở | Hợp đồng |
+|---|---|---|---|---|
+| `/x` | GET | `XApi.fetchX()` | `XRepository.getX()` | đã chốt |
+| `/x/{id}` | GET | `XApi.fetchXDetail()` | `XRepository.loadXPage()` | chưa chốt (A2) |
 
 ## State
 
@@ -56,19 +58,30 @@ sequenceDiagram
 
 ## Quy tắc nghiệp vụ
 
-- <Ví dụ: chỉ hiển thị sản phẩm có `status = active`.>
-- <Ví dụ: giá hiển thị đã gồm thuế, server trả giá chưa thuế.>
+- **R1** — <Ví dụ: chỉ hiển thị sản phẩm có `status = active`.> (spec mục <x.y>)
+- **R2** — <Ví dụ: giá hiển thị đã gồm thuế, server trả giá chưa thuế.> (spec mục <x.y>)
+
+## Giả định chờ xác nhận
+
+> Điểm spec chưa rõ hoặc hợp đồng API chưa chốt. Code và test đang chạy theo cột
+> "Giả định đang dùng". BA trả lời thì xoá dòng, chuyển thành quy tắc `R<n>`.
+> Không còn giả định thì ghi "Không có".
+
+| Mã | Chưa rõ | Giả định đang dùng | Hỏi ai |
+|---|---|---|---|
+| A1 | <Ví dụ: spec không nói danh sách rỗng hiển thị gì> | <Hiện trạng thái rỗng kèm nút thử lại> | BA |
+| A2 | <Ví dụ: BE chưa chốt field `related` có thể null không> | <Coi như luôn có, có thể là list rỗng> | BE |
 
 ## Lịch sử thay đổi
 
 > Gom theo từng quy tắc / luồng, không gom theo ngày. Trong mỗi mục, cũ nhất ở
 > trên. Mỗi dòng ghi trạng thái **đầy đủ sau khi sửa** kèm lý do.
 
-### <Tên quy tắc hoặc bước trong luồng>
+### R1 — <Tên quy tắc, hoặc tên bước trong luồng nếu không phải quy tắc>
 
 - **Ban đầu:** <quy tắc lúc mới làm feature>.
 - **<DD/MM/YYYY> — <git username>:** <quy tắc sau khi sửa>. (<lý do / ai yêu cầu>)
 
-### <Quy tắc khác>
+### R2 — <Quy tắc khác>
 
 - **Ban đầu:** <...>.

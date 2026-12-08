@@ -1,6 +1,6 @@
 ---
 name: team-review
-description: Review code của một nhánh trước khi push hoặc merge theo quy tắc của team — format, analyze, check_rules, test, commit message sơ sài hoặc chứa chữ ký AI, và các quy tắc không kiểm tra tự động được. Chỉ báo lỗi để dev tự sửa, không tự sửa. Dùng khi người dùng gọi /team-review, $team-review, hoặc yêu cầu "review code", "review nhánh", "kiểm tra trước khi push", "review PR".
+description: Review code của một nhánh trước khi push hoặc merge theo quy tắc của team — format, analyze, check_rules, test, commit message sơ sài hoặc chứa chữ ký AI, test-first (test truy về quy tắc trong FEATURE.md, test bị nới cho xanh, fix bug thiếu test tái hiện), và các quy tắc không kiểm tra tự động được. Chỉ báo lỗi để dev tự sửa, không tự sửa. Dùng khi người dùng gọi /team-review, $team-review, hoặc yêu cầu "review code", "review nhánh", "kiểm tra trước khi push", "review PR".
 argument-hint: "[nhánh gốc, mặc định main]"
 ---
 
@@ -124,7 +124,39 @@ chiếu với `AGENTS.md` và các skill trong `.agents/skills/`:
 Chỉ báo lỗi nằm trong phần diff của nhánh. Lỗi có từ trước thì gom vào một mục
 "Có sẵn từ trước", không tính vào kết luận.
 
-## Bước 5 — Báo cáo
+## Bước 5 — Test-first
+
+Sau khi đã commit thì không còn thấy được test có đỏ trước khi viết code hay
+không. Bước này soát những dấu vết còn lại trong diff, theo skill `test-first`
+và `fixbug`. Chỉ áp cho feature có `FEATURE.md` dùng mã quy tắc `R<n>`; feature
+viết trước khi có quy ước này thì bỏ qua các dòng về mã quy tắc.
+
+```bash
+git diff $BASE...HEAD -- test                                # test thêm, sửa, xoá
+git diff $BASE...HEAD -- 'lib/features/*/FEATURE.md'         # quy tắc, giả định đổi
+grep -rhoE "group\('R[0-9]+" test/features/<feature>        # mã quy tắc test đang dùng
+grep -oE '\*\*[RA][0-9]+\*\*|^\| A[0-9]+' lib/features/<feature>/FEATURE.md
+```
+
+| Kiểm tra | Mức |
+|---|---|
+| Test cũ bị xoá, bị thêm `skip:`, hoặc assertion bị nới (`expect` cụ thể đổi thành `isNotNull`, `hasError` thay cho kiểm loại lỗi…) mà `FEATURE.md` không có dòng Lịch sử thay đổi cho quy tắc đó | Chặn |
+| Commit sửa bug (message bắt đầu bằng `Fix`) đổi logic trong `repository`, `controller` hoặc `core/utils` mà không thêm hay sửa test nào. Dev có lý do theo bước 6 của `fixbug` (lỗi ở widget, BE, nền tảng) thì ghi lý do vào báo cáo và hạ xuống Nên sửa | Chặn |
+| Tên `group` dùng mã `R<n>` không có trong `FEATURE.md` của feature đó | Chặn |
+| Quy tắc `R<n>` thêm mới hoặc sửa trong nhánh mà không có test nào trong `group` mang mã đó. Quy tắc chỉ về giao diện (ngoài phạm vi unit test) thì không tính | Chặn |
+| Test kiểm nhánh lỗi chỉ bằng `hasError` / `throwsA(anything)`, sẽ xanh cả khi code chưa viết | Nên sửa |
+| `group` mới của test repository / controller không bắt đầu bằng mã `R<n>` | Nên sửa |
+| `FEATURE.md` mới thiếu mã `R<n>`, thiếu mục Giả định chờ xác nhận, hoặc bảng API thiếu cột Hợp đồng | Nên sửa |
+
+Với thay đổi chưa commit: chạy `git diff -- test`. Có nội dung nghĩa là `test/`
+bị sửa **sau** mốc khoá `git add test/`. Liệt kê từng file trong mục "Chưa
+commit" và yêu cầu dev xác nhận thay đổi đó là có chủ ý.
+
+Ngoài ra, liệt kê mọi giả định `A<n>` còn mở trong các `FEATURE.md` mà nhánh
+động tới, ở mục "Giả định còn chờ xác nhận" của báo cáo. Mục này chỉ để dev và
+người review biết trước khi merge, **không** tính vào kết luận.
+
+## Bước 6 — Báo cáo
 
 Viết bằng tiếng Việt, theo đúng khung sau:
 
@@ -151,6 +183,11 @@ Phạm vi: <n> commit từ <base> (<sha ngắn>) tới HEAD, <m> file
 
 ### Nên sửa
 ...
+
+### Giả định còn chờ xác nhận
+| Feature | Mã | Giả định đang dùng | Hỏi ai |
+|---|---|---|---|
+| order_history | A1 | Tháng không có đơn hiện trạng thái rỗng | BA |
 
 ### Chưa commit
 ...

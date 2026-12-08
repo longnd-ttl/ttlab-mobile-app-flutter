@@ -48,6 +48,41 @@ không phải theo tên hàm:
   chạm vào những API nào.
 - Dùng sơ đồ `mermaid` khi luồng có nhánh hoặc có nhiều bên tham gia.
 
+## Viết mục "Quy tắc nghiệp vụ"
+
+Mỗi quy tắc có một mã `R<n>` và trỏ về vị trí trong spec của BA:
+
+```markdown
+- **R2** — Lọc theo tháng tính theo ngày tạo đơn, không theo ngày giao. (spec mục 2.4)
+```
+
+- Mã đánh tăng dần trong một feature, **không bao giờ dùng lại**: quy tắc bị gỡ
+  thì giữ mã đó trong Lịch sử thay đổi, quy tắc mới lấy mã tiếp theo.
+- Tên `group` trong unit test bắt đầu bằng mã quy tắc (`'R2 - ...'`), nên đổi
+  mã là làm đứt liên kết giữa test và tài liệu.
+- Quy tắc không có trong spec (người dùng hoặc khách yêu cầu trực tiếp) thì ghi
+  nguồn đó thay cho mục spec.
+
+## Viết mục "Giả định chờ xác nhận"
+
+Điểm spec chưa rõ hoặc phần hợp đồng API chưa chốt mà vẫn phải làm tiếp thì ghi
+thành giả định `A<n>` (xem skill `test-first`): nội dung chưa rõ, giả định đang
+dùng trong code, cần hỏi ai.
+
+- Mục này mô tả **trạng thái hiện tại**: khi BA trả lời, xoá dòng `A<n>` khỏi
+  bảng và ghi kết quả thành quy tắc `R<n>`. Câu trả lời được lưu lại trong Lịch
+  sử thay đổi, không mất.
+- BA trả lời **giống** giả định: thêm `R<n>`, thêm dòng Lịch sử thay đổi với lý
+  do "BA xác nhận giả định A<n>".
+- BA trả lời **khác** giả định: đây là đổi hành vi. Làm như mọi lần đổi hành
+  vi, lý do ghi là câu trả lời của BA.
+- Không còn giả định nào thì ghi "Không có", không xoá mục.
+
+## Viết mục "API sử dụng"
+
+Cột **Hợp đồng** ghi `đã chốt` hoặc `chưa chốt (A<n>)`. Hợp đồng chưa chốt nghĩa
+là model và fixture đang dựng theo giả định, BE đổi là phải sửa lại.
+
 ## Viết mục "Lịch sử thay đổi"
 
 Đây **không phải** nhật ký commit và **không** chép code thay đổi. Đây là lịch
@@ -59,7 +94,7 @@ hoặc một bước trong luồng. Trong mỗi chủ đề, các lần sửa x�
 gian, **cũ nhất ở trên**, để đọc từ trên xuống là thấy được diễn biến.
 
 ```markdown
-### Validate mật khẩu — màn hình đăng nhập
+### R1 — Validate mật khẩu ở màn hình đăng nhập
 
 - **Ban đầu:** chỉ cho phép ký tự chữ.
 - **20/10/2026 — longnd-ttlab:** cho phép chữ và số. (Khách yêu cầu)
@@ -68,7 +103,7 @@ gian, **cũ nhất ở trên**, để đọc từ trên xuống là thấy đư�
 - **25/10/2026 — anhnt-ttlab:** cho phép chữ, số và ký tự đặc biệt, **trừ `$`**.
   (Khách báo lỗi: `$` làm hỏng tin nhắn SMS gửi từ hệ thống cũ)
 
-### Số lần nhập sai mật khẩu
+### R2 — Số lần nhập sai mật khẩu
 
 - **Ban đầu:** không giới hạn.
 - **02/11/2026 — longnd-ttlab:** sai 5 lần thì khoá 15 phút. (Yêu cầu bảo mật
@@ -90,6 +125,8 @@ Quy tắc viết:
 - Không xoá, không sửa lại dòng cũ. Quy tắc bị gỡ bỏ thì thêm dòng cuối nói rõ
   đã gỡ và vì sao.
 - Chủ đề mới phát sinh thì thêm mục `###` mới, không nhồi vào mục có sẵn.
+- Chủ đề là một quy tắc nghiệp vụ thì tiêu đề bắt đầu bằng mã của nó:
+  `### R2 — Lọc đơn theo tháng`.
 - Không ghi tên file, tên hàm, số dòng, hash commit — ghi quy tắc nghiệp vụ.
 
 ## Ngôn ngữ
