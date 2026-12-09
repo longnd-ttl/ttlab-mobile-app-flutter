@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -24,7 +25,7 @@ Map<String, Object?> responseLog(Object id, Response<Object?> response) => {
     'status': response.statusCode,
     'message': response.statusMessage,
     'uri': response.requestOptions.uri.toString(),
-    'data': response.data,
+    'data': _body(response.data),
   },
 };
 
@@ -40,7 +41,7 @@ Map<String, Object?> errorLog(Object id, DioException error) {
       'errors': body is Map && body['errors'] is List
           ? body['errors']
           : const <Object>[],
-      'data': body,
+      'data': _body(body),
     },
   };
 }
@@ -50,16 +51,20 @@ Map<String, Object?> errorLog(Object id, DioException error) {
 String encodeLog(Map<String, Object?> log) =>
     jsonEncode(log, toEncodable: (value) => value.toString());
 
-Object? _body(Object? data) => data is FormData
-    ? {
-        'fields': {for (final field in data.fields) field.key: field.value},
-        'files': [
-          for (final file in data.files)
-            {
-              'field': file.key,
-              'filename': file.value.filename,
-              'length': file.value.length,
-            },
-        ],
-      }
-    : data;
+// File content is left out: encoding megabytes of bytes as a JSON array runs
+// on the UI isolate and freezes the app.
+Object? _body(Object? data) => switch (data) {
+  FormData() => {
+    'fields': {for (final field in data.fields) field.key: field.value},
+    'files': [
+      for (final file in data.files)
+        {
+          'field': file.key,
+          'filename': file.value.filename,
+          'length': file.value.length,
+        },
+    ],
+  },
+  Uint8List() => {'bytes': data.length},
+  _ => data,
+};

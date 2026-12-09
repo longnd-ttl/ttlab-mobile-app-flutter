@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,6 +122,72 @@ void main() {
           {'field': 'file', 'filename': 'a.png', 'length': 1024},
         ],
       });
+    });
+  });
+
+  group('R9 - send data unmasked', () {
+    test('keeps the access token and the password as they were sent', () {
+      final request = requestLog(1, loginRequest)['request']! as Map;
+
+      expect((request['headers']! as Map)['Authorization'], 'Bearer access-1');
+      expect((request['data']! as Map)['password'], 'secret');
+    });
+  });
+
+  group('R10 - binary body', () {
+    test('sends only the size of a binary request body', () {
+      final upload = RequestOptions(
+        path: '/upload',
+        method: 'PUT',
+        data: Uint8List(2048),
+      );
+
+      final request = requestLog(1, upload)['request']! as Map;
+
+      expect(request['data'], {'bytes': 2048});
+    });
+
+    test('sends only the size of a binary response body', () {
+      final download = RequestOptions(path: '/file.pdf');
+      final response = Response<Object?>(
+        requestOptions: download,
+        statusCode: 200,
+        data: Uint8List(4096),
+      );
+
+      final log = responseLog(1, response)['response']! as Map;
+
+      expect(log['data'], {'bytes': 4096});
+    });
+
+    test('sends only the size of a binary error body', () {
+      final download = RequestOptions(path: '/file.pdf');
+      final error = DioException.badResponse(
+        statusCode: 404,
+        requestOptions: download,
+        response: Response<Object?>(
+          requestOptions: download,
+          statusCode: 404,
+          data: Uint8List(512),
+        ),
+      );
+
+      final log = errorLog(1, error)['error']! as Map;
+
+      expect(log['data'], {'bytes': 512});
+      expect(log['errors'], isEmpty);
+    });
+
+    test('keeps a JSON list of numbers as it is', () {
+      final request = RequestOptions(
+        path: '/ids',
+        method: 'POST',
+        data: [1, 2, 3],
+      );
+
+      final log = requestLog(1, request)['request']! as Map;
+
+      expect(log['data'], [1, 2, 3]);
     });
   });
 

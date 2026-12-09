@@ -380,6 +380,7 @@ và `team-review` là hai lớp chặn duy nhất trước khi code tới tay ng
 ```bash
 git config core.hooksPath tool/git-hooks   # chạy một lần sau khi clone
 flutter pub get
+flutter run --dart-define=APP_ENV=dev --dart-define=API_BASE_URL=<url>   # APP_ENV: dev | stg | prod
 dart run build_runner build --delete-conflicting-outputs   # sau khi sửa provider/model
 dart format .
 flutter analyze

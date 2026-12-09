@@ -20,6 +20,15 @@ câu hỏi của AI agent, review kết quả và tự commit.
    flutter pub get
    ```
 
+   Chạy app luôn kèm môi trường:
+
+   ```bash
+   flutter run --dart-define=APP_ENV=dev --dart-define=API_BASE_URL=<url>
+   ```
+
+   `APP_ENV` nhận `dev`, `stg` hoặc `prod`. Thiếu hoặc sai giá trị thì app coi là
+   `prod`: các công cụ dev như Log Viewer sẽ không xuất hiện.
+
 3. Mở công cụ AI agent bạn dùng và kiểm tra đã thấy các skill `feature`,
    `fixbug`, `team-review`:
 
@@ -167,6 +176,7 @@ thực sự chậm.
 
 ```bash
 flutter pub get
+flutter run --dart-define=APP_ENV=dev --dart-define=API_BASE_URL=<url>   # APP_ENV: dev | stg | prod
 dart run build_runner build --delete-conflicting-outputs   # sau khi sửa provider/model
 dart format .
 flutter analyze

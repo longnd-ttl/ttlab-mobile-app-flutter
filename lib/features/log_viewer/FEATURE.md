@@ -66,6 +66,7 @@ Feature không gọi API của server. Log được `POST` tới địa chỉ de
 |---|---|---|
 | `logViewerEndpointControllerProvider` | `AsyncNotifier`, keepAlive | Địa chỉ Log Viewer đang dùng, `null` là tắt |
 | `logViewerEndpointStoreProvider` | provider thường, keepAlive | Nơi lưu địa chỉ (`SharedPreferences`) |
+| `logViewerInterceptorProvider` | provider thường, keepAlive | Interceptor và bộ đếm `id`, dùng chung cho Dio chính và Dio refresh token |
 
 Phần gửi log nằm ở `lib/core/network/log_viewer/` vì `dioProvider` trong `core`
 cần dùng; thư mục feature này chỉ chứa popup và widget mở popup.
@@ -91,6 +92,9 @@ cần dùng; thư mục feature này chỉ chứa popup và widget mở popup.
   thì coi là prod. (longnd-ttlab yêu cầu)
 - **R9** — Gửi nguyên dữ liệu, không che `Authorization`, mật khẩu, token.
   (longnd-ttlab chọn)
+- **R10** — Body dạng nhị phân (upload, tải file) của request, response và lỗi
+  chỉ gửi dung lượng `{bytes: <số byte>}`, không gửi nội dung. (longnd-ttlab
+  yêu cầu, tránh app bị đứng khi mã hoá file lớn)
 
 ### Ngoại lệ so với `AGENTS.md`
 
@@ -124,3 +128,7 @@ cần dùng; thư mục feature này chỉ chứa popup và widget mở popup.
 ### R9 — Dữ liệu nhạy cảm trong log
 
 - **Ban đầu:** gửi nguyên dữ liệu, không che token, mật khẩu.
+
+### R10 — Body nhị phân
+
+- **Ban đầu:** body nhị phân chỉ gửi dung lượng, không gửi nội dung.
