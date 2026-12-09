@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/misc.dart';
 
 import 'core/network/provider_retry.dart';
 import 'core/utils/app_logger.dart';
+import 'features/log_viewer/presentation/widgets/log_viewer_tap_trigger.dart';
 
 void main() {
   runZonedGuarded(
@@ -38,7 +39,9 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Flutter Demo',
       theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.deepPurple)),
-      home: Container(),
+      home: const Scaffold(
+        body: Center(child: LogViewerTapTrigger(child: FlutterLogo(size: 96))),
+      ),
     );
   }
 }

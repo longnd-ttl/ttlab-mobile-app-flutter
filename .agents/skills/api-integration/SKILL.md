@@ -219,11 +219,14 @@ như nhau. Cờ này chỉ dùng cho chính sách retry của provider (xem skil
 | `auth/` | `AuthTokens`, `TokenStorage` (secure storage), `TokenRefresher`, `SessionExpiryController` |
 | `client_headers.dart` | Header `x-client-*`, `x-current-version`, `x-timezone` |
 | `network_providers.dart` | `dioProvider`, `apiClientProvider`, `tokenStorageProvider` |
+| `log_viewer/` | `LogViewerInterceptor` gửi request / response / lỗi sang app Log Viewer trên máy dev; chỉ có ở `APP_ENV` dev và stg (xem `lib/features/log_viewer/FEATURE.md`) |
 | `provider_retry.dart` | Chính sách retry cho `ProviderScope` |
 
-Thứ tự interceptor: `AuthInterceptor` rồi `ErrorInterceptor` (luôn đứng cuối).
-Không thêm interceptor log body / header: body và header chứa token và dữ liệu
-cá nhân.
+Thứ tự interceptor: `AuthInterceptor`, `LogViewerInterceptor` (chỉ dev, stg),
+rồi `ErrorInterceptor` (luôn đứng cuối). Không thêm interceptor nào khác log
+body / header: body và header chứa token và dữ liệu cá nhân. `LogViewerInterceptor`
+là ngoại lệ duy nhất — nó không ghi ra log của app mà chỉ gửi tới địa chỉ dev tự
+nhập, và không có trong bản prod.
 
 Không tự viết vòng lặp gọi lại API trong `data/` hay `repository/`. Thử lại là
 việc của `providerRetry`, hoặc của người dùng bấm "Thử lại".

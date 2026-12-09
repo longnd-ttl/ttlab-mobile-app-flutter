@@ -1,6 +1,12 @@
+import 'app_environment.dart';
+
 /// Values that differ per environment come from `--dart-define`, e.g.
-/// `flutter run --dart-define=API_BASE_URL=https://api.dev.example.com`.
+/// `flutter run --dart-define=APP_ENV=dev --dart-define=API_BASE_URL=https://api.dev.example.com`.
 abstract final class AppConfig {
+  static final environment = AppEnvironment.fromName(
+    const String.fromEnvironment('APP_ENV'),
+  );
+
   static const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const appVersion = String.fromEnvironment(
     'APP_VERSION',
