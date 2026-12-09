@@ -69,22 +69,34 @@ rải rác**. Nếu thấy cần log ở chỗ thứ tư, nghĩa là đang catch
 Ranh giới này chia làm hai bước. Phải đủ cả hai thì `ApiException` mới tới được
 controller.
 
-**Bước 1 — interceptor: chỉ log, rồi để lỗi đi tiếp.**
+**Bước 1 — `ErrorInterceptor`: chỉ log, rồi để lỗi đi tiếp.**
 
 ```dart
-// lib/core/network/error_interceptor.dart
+// lib/core/network/interceptors/error_interceptor.dart
 @override
 void onError(DioException err, ErrorInterceptorHandler handler) {
-  final req = err.requestOptions;
-  AppLogger.e(
-    'Network',
-    '${req.method} ${req.path} failed with ${err.response?.statusCode}',
-    err,
-    err.stackTrace,
-  );
-  handler.reject(err.copyWith(error: ApiException.fromDio(err)));
+  final exception = ApiException.fromDio(err);
+  final request = err.requestOptions;
+  final summary = '${request.method} ${request.path} failed: $exception';
+  switch (exception) {
+    case ApiException(type: ApiErrorType.cancelled):
+      break;
+    case ApiException(statusCode: final int status)
+        when status >= 400 && status < 500:
+      AppLogger.w(_tag, summary);
+    default:
+      AppLogger.e(_tag, summary, exception, err.stackTrace);
+  }
+  handler.reject(err.copyWith(error: exception));
 }
 ```
+
+- 4xx là phản hồi hợp lệ của server (sai input, hết điểm…) nên log `w`, không
+  phải `e`. Timeout, mất mạng, 5xx log `e`. Request bị huỷ không log.
+- Chỉ log method, path và `ApiException.toString()` (type, status, code,
+  errorKey). Không log header, query, body.
+- `ErrorInterceptor` luôn là interceptor **cuối cùng**, sau `AuthInterceptor`,
+  để lỗi đã được refresh + gọi lại thành công không bị log.
 
 `handler.reject` giữ nguyên trạng thái lỗi của request: Future vẫn hoàn tất với
 lỗi, nên `await` ở lớp trên vẫn ném và `data/` với `repository/` không phải biết
@@ -92,17 +104,22 @@ gì. Nhưng thứ ném ra **vẫn là một `DioException`** — `ApiException` 
 trong thuộc tính `.error` của nó. Nếu dừng ở đây thì mọi kiểm tra
 `error is ApiException` ở controller và UI đều sai. Vì vậy cần bước 2.
 
-**Bước 2 — client wrapper: đổi kiểu lỗi.**
+**Bước 2 — `ApiClient`: đổi kiểu lỗi.**
 
 ```dart
 // lib/core/network/api_client.dart
-Future<Response<T>> request<T>(Future<Response<T>> Function() send) async {
+Future<Object?> _send(Future<Response<Object?>> Function() send) async {
   try {
-    return await send();
+    final body = (await send()).data;
+    return body is Map<String, dynamic> && body.containsKey('data')
+        ? body['data']
+        : body;
   } on DioException catch (e) {
-    throw e.error is ApiException
-        ? e.error as ApiException
-        : ApiException.fromDio(e);
+    final error = e.error;
+    Error.throwWithStackTrace(
+      error is ApiException ? error : ApiException.fromDio(e),
+      e.stackTrace,
+    );
   }
 }
 ```
@@ -111,14 +128,16 @@ Future<Response<T>> request<T>(Future<Response<T>> Function() send) async {
 kiểu lỗi rồi ném tiếp chứ không nuốt. Nhờ bước này, thứ bay lên `data/` →
 `repository/` → controller đúng là `ApiException`.
 
-Mọi hàm trong `data/` gọi Dio qua wrapper này:
+Mọi hàm trong `data/` gọi qua `ApiClient`, không cầm `Dio`:
 
 ```dart
 Future<UserModel> login(String email, String password) async {
-  final res = await _client.request(
-    () => _dio.post('/auth/login', data: {'email': email, 'password': password}),
+  final data = await _client.post(
+    '/auth/login',
+    data: {'email': email, 'password': password},
+    auth: false,
   );
-  return UserModel.fromJson(res.data as Map<String, dynamic>);
+  return UserModel.fromJson(data! as Map<String, dynamic>);
 }
 ```
 
@@ -136,7 +155,8 @@ Hậu quả tệ hơn một `catch` nuốt lỗi, vì nó nuốt ở tầng hạ
 trong app. Trong `onError` chỉ được dùng `handler.reject`, hoặc `handler.next`
 khi muốn interceptor phía sau xử lý tiếp. Ngoại lệ duy nhất: retry sau khi
 refresh token thành công — khi đó `resolve` trả về response **thật** của lần gọi
-lại, không phải response bịa ra.
+lại, không phải response bịa ra, và dòng `resolve` phải có comment
+`// token-retry: <lý do>` ngay phía trên (xem `AuthInterceptor`).
 
 ### Global handler
 
@@ -147,6 +167,7 @@ void main() {
     () {
       WidgetsFlutterBinding.ensureInitialized();
       FlutterError.onError = (details) {
+        FlutterError.presentError(details);
         final error = _unwrap(details.exception);
         AppLogger.e('Flutter', error.toString(), error, details.stack);
       };
@@ -166,6 +187,9 @@ Object _unwrap(Object error) =>
 ```
 
 - `ProviderException` import từ `package:flutter_riverpod/misc.dart`.
+- Giữ `FlutterError.presentError(details)`: thiếu dòng này thì lỗi framework
+  (overflow, lỗi trong `build`) không còn in ra terminal của `flutter run`,
+  vì `AppLogger` ghi qua `dart:developer`, chỉ hiện trong DevTools.
 - `retry: providerRetry` giới hạn việc Riverpod tự thử lại provider lỗi (xem
   skill `riverpod-state`, mục Retry khi provider lỗi). Mỗi lần thử lại là một
   request thật nên interceptor log mỗi lần một dòng; đó không phải log trùng.
@@ -187,7 +211,7 @@ AppLogger.d('Order', 'cancelOrder called');
 
 // BAD - dumps a whole object: unreadable, and may leak user data
 AppLogger.d('Order', 'orders: $orders');
-AppLogger.d('Order', 'response: ${res.data}');
+AppLogger.d('Order', 'response: $data');
 
 // BAD - fires on every rebuild, drowns the console
 @override
@@ -313,7 +337,7 @@ hiện trên máy thật).
 ## Luật 7 — Không log dữ liệu nhạy cảm
 
 Cấm log: mật khẩu, token, OTP, số điện thoại, email, số thẻ, body đầy đủ của
-request đăng nhập. Interceptor chỉ log method, path, status code và thời gian.
+request đăng nhập. Interceptor chỉ log method, path, status code, `code` và `errorKey`.
 
 ## Checklist trước khi commit
 

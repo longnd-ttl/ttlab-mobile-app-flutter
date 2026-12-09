@@ -161,7 +161,7 @@ import ngược lại, không import chéo giữa các feature (dùng `core/` ch
   trả về `null` / list rỗng cho qua, là cấm tuyệt đối. `data/` và `repository/`
   không có `try/catch`.
 - Chỉ ba nơi được bắt exception: `core/network` (interceptor log một lần,
-  `ApiClient.request` đổi `DioException` → `ApiException`), controller qua
+  `ApiClient` đổi `DioException` → `ApiException`), controller qua
   `AsyncValue.guard`, và global handler trong `main.dart`.
 - Trong `onError` của interceptor chỉ dùng `handler.reject`. `handler.resolve`
   biến lỗi thành thành công giả — cấm, trừ nhánh retry sau khi refresh token.
@@ -243,7 +243,7 @@ return ref.read(productRepositoryProvider).getProducts();
 ```dart
 // GOOD - says what the code cannot
 // The paging API is 1-based; sending page = 0 makes the server return 500.
-final res = await _dio.get('/products', queryParameters: {'page': page + 1});
+final data = await _client.get('/products', queryParameters: {'page': page + 1});
 ```
 
 ```dart

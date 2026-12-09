@@ -235,6 +235,7 @@ phím:
 @riverpod
 class ProductSearchController extends _$ProductSearchController {
   Timer? _debounce;
+  String _latestQuery = '';
 
   @override
   Future<List<ProductModel>> build() {
@@ -243,17 +244,23 @@ class ProductSearchController extends _$ProductSearchController {
   }
 
   void onQueryChanged(String query) {
+    _latestQuery = query;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () async {
       state = const AsyncValue.loading();
       final result = await AsyncValue.guard(
         () => ref.read(productRepositoryProvider).search(query),
       );
-      if (ref.mounted) state = result;
+      if (ref.mounted && query == _latestQuery) state = result;
     });
   }
 }
 ```
+
+`_debounce?.cancel()` chỉ huỷ được timer chưa chạy, không huỷ được request đang
+bay. Gõ "ip", dừng 400 ms, rồi gõ tiếp "iphone 15" là có hai request song song;
+request "ip" về sau sẽ ghi đè kết quả mới. Vì vậy chỉ gán `state` khi `query`
+vẫn là từ khoá mới nhất.
 
 ## Dữ liệu lớn
 
@@ -268,8 +275,9 @@ List<OrderModel> _parseOrders(List<dynamic> items) => items
     .toList();
 
 Future<List<OrderModel>> fetchAllOrders() async {
-  final res = await _client.request(() => _dio.get('/orders/export'));
-  return compute(_parseOrders, res.data['items'] as List<dynamic>);
+  final data = await _client.get('/orders/export');
+  final items = (data! as Map<String, dynamic>)['items'] as List<dynamic>;
+  return compute(_parseOrders, items);
 }
 ```
 

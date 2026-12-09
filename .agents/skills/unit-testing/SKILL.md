@@ -120,7 +120,7 @@ void main() {
 
     test('rethrows ApiException when the detail call fails', () async {
       when(() => api.fetchProductDetail('1'))
-          .thenThrow(ApiException('network error'));
+          .thenThrow(const ApiException(type: ApiErrorType.noConnection));
       when(() => api.fetchRelatedProducts('1'))
           .thenAnswer((_) async => []);
 
@@ -179,7 +179,7 @@ void main() {
 
   test('refresh moves the state to error when the repository throws',
       () async {
-    when(repo.getProducts).thenThrow(ApiException('network error'));
+    when(repo.getProducts).thenThrow(const ApiException(type: ApiErrorType.noConnection));
     final container = makeContainer();
     await container.read(productListControllerProvider.future)
         .catchError((_) => <ProductModel>[]);

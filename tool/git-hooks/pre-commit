@@ -5,6 +5,14 @@
 
 fail=0
 
+# The SDK pinned in .fvmrc is newer than most machines' default dart, which
+# cannot even load check_rules.dart.
+if [[ -f .fvmrc ]] && command -v fvm >/dev/null 2>&1; then
+  dart_cmd=(fvm dart)
+else
+  dart_cmd=(dart)
+fi
+
 staged_dart=()
 while IFS= read -r f; do
   staged_dart+=("$f")
@@ -12,13 +20,13 @@ done < <(git diff --cached --name-only --diff-filter=ACM -- '*.dart' | grep -vE 
 
 [[ ${#staged_dart[@]} -eq 0 ]] && exit 0
 
-if ! unformatted=$(dart format --output=none --set-exit-if-changed "${staged_dart[@]}" 2>&1); then
+if ! unformatted=$("${dart_cmd[@]}" format --output=none --set-exit-if-changed "${staged_dart[@]}" 2>&1); then
   echo "✗ Có file chưa format — chạy: dart format ."
   printf '%s\n' "$unformatted" | grep '^Changed' | sed 's/^/    /'
   fail=1
 fi
 
-if ! rules=$(dart run tool/check_rules.dart "${staged_dart[@]}" 2>&1); then
+if ! rules=$("${dart_cmd[@]}" run tool/check_rules.dart "${staged_dart[@]}" 2>&1); then
   echo "✗ Vi phạm quy tắc của team (tool/check_rules.dart):"
   printf '%s\n' "$rules" | sed 's/^/    /'
   fail=1

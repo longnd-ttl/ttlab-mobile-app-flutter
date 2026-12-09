@@ -25,23 +25,83 @@ cần dữ liệu từ nhiều endpoint, việc ghép dữ liệu nằm ở `rep
 
 ## Viết hàm api
 
+Class `*Api` chỉ nhận `ApiClient`, không nhận `Dio`:
+
 ```dart
-Future<OrderModel> createOrder(CreateOrderRequest request) async {
-  final res = await _client.request(
-    () => _dio.post('/orders', data: request.toJson()),
-  );
-  return OrderModel.fromJson(res.data as Map<String, dynamic>);
+class OrderApi {
+  const OrderApi(this._client);
+
+  final ApiClient _client;
+
+  Future<OrderModel> createOrder(CreateOrderRequest request) async {
+    final data = await _client.post('/orders', data: request.toJson());
+    return OrderModel.fromJson(data! as Map<String, dynamic>);
+  }
+
+  Future<List<OrderModel>> getOrders({required int page}) async {
+    final data = await _client.get('/orders', queryParameters: {'page': page});
+    final items = (data! as Map<String, dynamic>)['items'] as List<dynamic>;
+    return items
+        .map((e) => OrderModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+}
+
+@riverpod
+OrderApi orderApi(Ref ref) => OrderApi(ref.watch(apiClientProvider));
+```
+
+- `ApiClient` (`core/network/api_client.dart`) có `get`, `post`, `put`,
+  `patch`, `delete`. Mỗi hàm trả về **trường `data` của envelope** server, đã
+  bóc sẵn — không viết `res.data['data']`.
+- Endpoint gọi trước khi đăng nhập (login, gửi OTP, quên mật khẩu) truyền
+  `auth: false` để không gắn access token và không kích hoạt refresh khi 401.
+- Tham số nhiều hơn 2 thì dùng named parameters.
+- Path và query không được hardcode base url — base url nằm ở `core/config`
+  (`--dart-define=API_BASE_URL=...`).
+- Không inject `Dio` vào `*Api`. `ApiClient` là nơi duy nhất đổi
+  `DioException` thành `ApiException`; nếu gọi Dio trực tiếp thì thứ bay lên
+  controller vẫn là `DioException` và mọi kiểm tra `e is ApiException` sẽ sai
+  (xem skill `logging`, Luật 2).
+- Không `try/catch` ở đây (xem skill `logging`). Lỗi để bay thẳng lên controller.
+- Không log response ở đây; logging do interceptor đảm nhiệm.
+
+### Định dạng response của BE
+
+Thành công:
+
+```json
+{ "code": 200, "message": "OK", "data": { } }
+```
+
+Danh sách có phân trang nằm trong `data`:
+
+```json
+{ "items": [], "totalItems": 120, "totalPages": 12, "timestamp": 1735689600 }
+```
+
+Lỗi (HTTP 4xx / 5xx):
+
+```json
+{
+  "code": 400,
+  "message": "Bad Request",
+  "errors": [
+    {
+      "key": "point",
+      "errorCode": 1001,
+      "message": "Not enough points",
+      "errorKey": "point.error.point.notEnoughPoints",
+      "value": null,
+      "errorFieldValues": null
+    }
+  ]
 }
 ```
 
-- Tham số nhiều hơn 2 thì dùng named parameters.
-- Path và query không được hardcode base url — base url nằm ở `core/config`.
-- Mọi lời gọi Dio đi qua `ApiClient.request` trong `core/network`. Đây là nơi
-  duy nhất đổi `DioException` thành `ApiException`; nếu gọi `_dio` trực tiếp thì
-  thứ bay lên controller vẫn là `DioException` và mọi kiểm tra
-  `e is ApiException` sẽ sai (xem skill `logging`, Luật 2).
-- Không `try/catch` ở đây (xem skill `logging`). Lỗi để bay thẳng lên controller.
-- Không log response ở đây; logging do interceptor đảm nhiệm.
+`ApiException.fromDio` đọc body lỗi này thành `code`, `message` và
+`errors: List<ApiErrorDetail>`. Body lạ (chuỗi, rỗng, field sai kiểu) không làm
+nó ném lỗi: field không đọc được thì bỏ qua.
 
 ## Viết model
 
@@ -84,7 +144,7 @@ không chạy, biến nhận kết quả không bao giờ được gán, và kh�
 hay mặc định nào được dùng thay**. Lỗi đi thẳng lên controller:
 
 ```
-ApiClient.request → *Api.createOrder → *Repository.createOrder
+ApiClient.post → *Api.createOrder → *Repository.createOrder
   → AsyncValue.guard → state.hasError → UI
 ```
 
@@ -94,44 +154,76 @@ Controller là nơi duy nhất quyết định hiển thị lỗi thế nào:
 state = await AsyncValue.guard(() => repo.createOrder(request));
 ```
 
-Khi cần phân biệt loại lỗi, kiểm tra trên `ApiException`:
+Khi cần phân biệt loại lỗi, kiểm tra trên `ApiException`. Rẽ nhánh theo
+`errorKey` của BE, **không** theo `message` (message có thể đổi hoặc được dịch):
 
 ```dart
-if (e is ApiException && e.statusCode == 401) {
-  ref.read(authControllerProvider.notifier).logout();
+final error = state.error;
+if (error is ApiException &&
+    error.hasErrorKey('point.error.point.notEnoughPoints')) {
+  // show the top-up dialog
 }
 ```
-
-### Lỗi tạm thời: `isTransient`
-
-`ApiException` có cờ `isTransient` cho biết gọi lại sau một lúc **có thể**
-thành công: timeout, mất kết nối, hoặc server trả 5xx. Lỗi 4xx và lỗi nghiệp vụ
-không phải lỗi tạm thời: gọi lại bao nhiêu lần cũng ra kết quả như nhau. Cờ này
-được tính một lần trong `ApiException.fromDio`, và chỉ dùng cho chính sách
-retry của provider (xem skill `riverpod-state`, mục Retry khi provider lỗi).
 
 ```dart
 // lib/core/network/api_exception.dart
-class ApiException implements Exception {
-  ApiException(this.message, {this.statusCode, this.isTransient = false});
-
-  final String message;
-  final int? statusCode;
-  final bool isTransient;
+enum ApiErrorType {
+  timeout,         // never reached the server, no side effect
+  receiveTimeout,  // server got it, side effect may have happened
+  noConnection,
+  cancelled,
+  badResponse,     // non-2xx, see statusCode / code / errors
+  unknown,
 }
 
-bool _isTransient(DioException e) => switch (e.type) {
-      DioExceptionType.connectionTimeout ||
-      DioExceptionType.sendTimeout ||
-      DioExceptionType.receiveTimeout ||
-      DioExceptionType.connectionError =>
-        true,
-      DioExceptionType.badResponse => (e.response?.statusCode ?? 0) >= 500,
-      _ => false,
-    };
+class ApiException implements Exception {
+  final ApiErrorType type;
+  final int? statusCode;            // HTTP status
+  final int? code;                  // `code` in the BE body
+  final String? message;            // `message` in the BE body
+  final List<ApiErrorDetail> errors; // `errors` in the BE body
+
+  bool get isTransient;
+  bool hasErrorKey(String errorKey);
+}
 ```
 
-`ApiException.fromDio(e)` truyền `isTransient: _isTransient(e)` khi tạo lỗi.
+- `ApiException` **không chứa chuỗi hiển thị**. UI đổi `type` / `errorKey`
+  sang text qua localization. Không hiển thị thẳng `message` của server.
+- `receiveTimeout` nghĩa là server có thể đã xử lý xong (đã trừ điểm, đã tạo
+  đơn). Với API có tác dụng phụ, đừng báo "chưa thực hiện" — tải lại dữ liệu
+  để kiểm tra.
+- `cancelled` là do app tự huỷ (`CancelToken`), không hiển thị lỗi.
+- **Không tự xử lý 401 trong controller.** `AuthInterceptor` đã refresh token
+  và gọi lại request. Khi refresh token cũng hết hạn, nó xoá token và đặt
+  `sessionExpiryControllerProvider` thành `true`; router lắng nghe provider
+  này để đưa về màn đăng nhập. Controller nhận được 401 nghĩa là phiên đã hết,
+  chỉ cần hiện lỗi như bình thường.
+
+### Lỗi tạm thời: `isTransient`
+
+`isTransient` cho biết gọi lại sau một lúc **có thể** thành công: `timeout`,
+`receiveTimeout`, `noConnection`, hoặc `badResponse` với status ≥ 500. Lỗi 4xx
+và lỗi nghiệp vụ không phải lỗi tạm thời: gọi lại bao nhiêu lần cũng ra kết quả
+như nhau. Cờ này chỉ dùng cho chính sách retry của provider (xem skill
+`riverpod-state`, mục Retry khi provider lỗi).
+
+### `core/network` có gì
+
+| File | Vai trò |
+|---|---|
+| `api_client.dart` | `get`/`post`/`put`/`patch`/`delete`, bóc envelope, đổi lỗi sang `ApiException` |
+| `api_exception.dart`, `api_error_detail.dart` | Kiểu lỗi duy nhất ra khỏi `data/` |
+| `interceptors/auth_interceptor.dart` | Gắn `Bearer`, refresh trước 30 s khi sắp hết hạn, refresh một lần cho nhiều 401 đồng thời rồi gọi lại request |
+| `interceptors/error_interceptor.dart` | Log mỗi lỗi mạng đúng một lần (4xx: `w`, còn lại: `e`) |
+| `auth/` | `AuthTokens`, `TokenStorage` (secure storage), `TokenRefresher`, `SessionExpiryController` |
+| `client_headers.dart` | Header `x-client-*`, `x-current-version`, `x-timezone` |
+| `network_providers.dart` | `dioProvider`, `apiClientProvider`, `tokenStorageProvider` |
+| `provider_retry.dart` | Chính sách retry cho `ProviderScope` |
+
+Thứ tự interceptor: `AuthInterceptor` rồi `ErrorInterceptor` (luôn đứng cuối).
+Không thêm interceptor log body / header: body và header chứa token và dữ liệu
+cá nhân.
 
 Không tự viết vòng lặp gọi lại API trong `data/` hay `repository/`. Thử lại là
 việc của `providerRetry`, hoặc của người dùng bấm "Thử lại".

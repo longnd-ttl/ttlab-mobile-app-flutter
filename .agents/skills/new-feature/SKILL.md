@@ -33,29 +33,33 @@ lib/features/<feature>/
 ### data/<feature>_api.dart
 
 Một hàm **chỉ gọi đúng một API**, nhận tham số thô, trả về model đã parse.
-Không try/catch nuốt lỗi — gọi Dio qua `ApiClient.request`, nơi duy nhất đổi
-`DioException` thành `ApiException` (xem skill `logging`, Luật 2).
+Không try/catch nuốt lỗi. Class `*Api` chỉ nhận `ApiClient` (không nhận `Dio`):
+`ApiClient` bóc sẵn trường `data` của envelope và là nơi duy nhất đổi
+`DioException` thành `ApiException` (xem skill `api-integration` và `logging`,
+Luật 2).
 
 ```dart
 class ProductApi {
-  ProductApi(this._dio, this._client);
-  final Dio _dio;
+  const ProductApi(this._client);
+
   final ApiClient _client;
 
   Future<List<ProductModel>> fetchProducts({int page = 1}) async {
-    final res = await _client.request(
-      () => _dio.get('/products', queryParameters: {'page': page}),
-    );
-    return (res.data['items'] as List)
+    final data = await _client.get('/products', queryParameters: {'page': page});
+    final items = (data! as Map<String, dynamic>)['items'] as List<dynamic>;
+    return items
         .map((e) => ProductModel.fromJson(e as Map<String, dynamic>))
         .toList();
   }
 
   Future<ProductDetailModel> fetchProductDetail(String id) async {
-    final res = await _dio.get('/products/$id');
-    return ProductDetailModel.fromJson(res.data as Map<String, dynamic>);
+    final data = await _client.get('/products/$id');
+    return ProductDetailModel.fromJson(data! as Map<String, dynamic>);
   }
 }
+
+@riverpod
+ProductApi productApi(Ref ref) => ProductApi(ref.watch(apiClientProvider));
 ```
 
 ### repository/<feature>_repository.dart
@@ -125,7 +129,7 @@ class ProductListPage extends ConsumerWidget {
         data: (items) => _ProductList(items: items),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => AppErrorView(
-          message: e is ApiException ? e.message : 'Đã có lỗi xảy ra',
+          error: e,
           onRetry: () =>
               ref.read(productListControllerProvider.notifier).refresh(),
         ),

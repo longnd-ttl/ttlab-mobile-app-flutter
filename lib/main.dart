@@ -1,8 +1,34 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
+
+import 'core/network/provider_retry.dart';
+import 'core/utils/app_logger.dart';
 
 void main() {
-  runApp(const MyApp());
+  runZonedGuarded(
+    () {
+      WidgetsFlutterBinding.ensureInitialized();
+      FlutterError.onError = (details) {
+        FlutterError.presentError(details);
+        final error = _unwrap(details.exception);
+        AppLogger.e('Flutter', error.toString(), error, details.stack);
+      };
+      runApp(const ProviderScope(retry: providerRetry, child: MyApp()));
+    },
+    (error, stack) {
+      final cause = _unwrap(error);
+      AppLogger.e('Uncaught', cause.toString(), cause, stack);
+    },
+  );
 }
+
+// Riverpod wraps the real error in a ProviderException when a widget calls
+// requireValue on a failed provider; log the cause, not the wrapper.
+Object _unwrap(Object error) =>
+    error is ProviderException ? _unwrap(error.exception) : error;
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});

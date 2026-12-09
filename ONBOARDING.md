@@ -150,7 +150,7 @@ thực sự chậm.
 | Thuật ngữ | Nghĩa |
 |---|---|
 | `FEATURE.md` | Tài liệu của từng feature: luồng chức năng, quy tắc nghiệp vụ và lịch sử thay đổi. Đổi hành vi là phải cập nhật |
-| `ApiException` | Lỗi mạng duy nhất được ném ra từ tầng `data`, do `ApiClient.request` trong `core/network` tạo |
+| `ApiException` | Lỗi mạng duy nhất được ném ra từ tầng `data`, do `ApiClient` trong `core/network` tạo |
 | `AsyncValue.guard` | Cách duy nhất controller bắt lỗi. Tầng `data` và `repository` không có `try/catch` |
 | `AppLogger` | Logger duy nhất của app, trong `core/utils`. Cấm `print` / `debugPrint` |
 | `AppLogger.d` | Log debug tạm, phải xoá trước khi commit |
