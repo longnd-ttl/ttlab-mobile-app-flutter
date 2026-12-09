@@ -1,7 +1,7 @@
 ---
 name: team-review
 description: Review code của một nhánh trước khi push hoặc merge theo quy tắc của team — format, analyze, check_rules, test, commit message sơ sài hoặc chứa chữ ký AI, test-first (test truy về quy tắc trong FEATURE.md, test bị nới cho xanh, fix bug thiếu test tái hiện), và các quy tắc không kiểm tra tự động được. Chỉ báo lỗi để dev tự sửa, không tự sửa. Dùng khi người dùng gọi /team-review, $team-review, hoặc yêu cầu "review code", "review nhánh", "kiểm tra trước khi push", "review PR".
-argument-hint: "[nhánh gốc, mặc định main]"
+argument-hint: "[nhánh gốc hoặc commit mốc, mặc định main]"
 ---
 
 # Review code theo quy tắc của team
@@ -23,7 +23,8 @@ tại, rồi **báo lỗi để dev tự sửa**.
 
 ## Bước 1 — Xác định phạm vi
 
-Nhánh gốc là phần người dùng viết sau tên skill. Nếu không có thì dùng `main`.
+Mốc gốc là phần người dùng viết sau tên skill: tên nhánh hoặc mã commit. Nếu
+không có thì dùng `main`. Mốc không phải nhánh cần review; luôn review HEAD.
 
 ```bash
 BASE=$(git merge-base HEAD <nhánh gốc>)

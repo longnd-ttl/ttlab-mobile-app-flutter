@@ -97,7 +97,9 @@ chạy `git commit -m "<message>"`.
 **Review trước khi push:** gọi `/team-review` (Codex: `$team-review`). AI agent
 chạy format, analyze, `check_rules`, test, soát commit message và các quy tắc
 máy không bắt được, rồi liệt kê lỗi kèm cách sửa. AI agent không tự sửa: bạn
-sửa rồi gọi lại tới khi kết luận là **ĐẠT**.
+sửa rồi gọi lại tới khi kết luận là **ĐẠT**. Tham số là mốc gốc để so sánh
+(tên nhánh hoặc mã commit, mặc định `main`), không phải nhánh cần review: xem
+mục **Dùng `/team-review`** trong `ONBOARDING.md`.
 
 **Ba việc không được giao cho AI:** xác nhận nguyên nhân gốc của bug, chốt quy
 tắc nghiệp vụ ghi vào `FEATURE.md`, và review diff trước khi commit.
