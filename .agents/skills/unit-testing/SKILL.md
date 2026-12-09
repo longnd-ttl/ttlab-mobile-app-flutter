@@ -10,6 +10,22 @@ description: Quy tắc viết unit test cho app Flutter này — test repository
 Dự án này **chỉ viết unit test**. Không viết widget test, golden test hay
 integration test trừ khi được yêu cầu rõ ràng.
 
+- Cấm `testWidgets`, `WidgetTester`, `pumpWidget`, `find.*`, `matchesGoldenFile`
+  trong `test/`.
+- Widget có logic cần test (đếm, tính toán, chọn nhánh) thì tách logic đó ra
+  một class hoặc hàm Dart thuần, không phụ thuộc `BuildContext`, rồi viết unit
+  test cho class đó. Widget chỉ gọi class đó và hiển thị kết quả.
+
+  ```dart
+  // GOOD - the counting rule lives in a plain class, tested with test()
+  final _sequence = TapSequence();
+  void _onTap() => switch (_sequence.tap(DateTime.now())) { ... };
+  ```
+
+  File test đặt theo đường dẫn của file nguồn, nên có thể nằm trong
+  `test/.../presentation/widgets/` mà vẫn là unit test: phân biệt bằng việc
+  dùng `test()` hay `testWidgets()`, không phải bằng tên thư mục.
+
 ## Ngôn ngữ — toàn bộ code test viết bằng tiếng Anh
 
 Không chỉ comment. **Mọi thứ do người viết đặt ra trong file test đều phải là

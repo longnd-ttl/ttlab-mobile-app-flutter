@@ -1,36 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/config/app_config.dart';
+import '../controller/api_log_bubble_controller.dart';
 import 'log_viewer_dialog.dart';
+import 'tap_sequence.dart';
 
-/// Opens the Log Viewer dialog after [child] is tapped 10 times in a row.
-/// On prod it shows [child] only.
-class LogViewerTapTrigger extends StatefulWidget {
+/// Shows the API log bubble after [child] is tapped 10 times in a row, and
+/// opens the Log Viewer dialog at 15. On prod it shows [child] only.
+class LogViewerTapTrigger extends ConsumerStatefulWidget {
   const LogViewerTapTrigger({super.key, required this.child});
 
   final Widget child;
 
   @override
-  State<LogViewerTapTrigger> createState() => _LogViewerTapTriggerState();
+  ConsumerState<LogViewerTapTrigger> createState() =>
+      _LogViewerTapTriggerState();
 }
 
-class _LogViewerTapTriggerState extends State<LogViewerTapTrigger> {
-  static const _requiredTaps = 10;
-  static const _maxGapBetweenTaps = Duration(seconds: 2);
-
-  var _taps = 0;
-  DateTime? _lastTapAt;
+class _LogViewerTapTriggerState extends ConsumerState<LogViewerTapTrigger> {
+  final _sequence = TapSequence();
 
   void _onTap() {
-    final now = DateTime.now();
-    final lastTapAt = _lastTapAt;
-    final inSequence =
-        lastTapAt != null && now.difference(lastTapAt) <= _maxGapBetweenTaps;
-    _taps = inSequence ? _taps + 1 : 1;
-    _lastTapAt = now;
-    if (_taps < _requiredTaps) return;
-    _taps = 0;
-    showLogViewerDialog(context);
+    switch (_sequence.tap(DateTime.now())) {
+      case TapAction.none:
+        return;
+      case TapAction.showApiLogBubble:
+        ref.read(apiLogBubbleControllerProvider.notifier).show();
+      case TapAction.openEndpointDialog:
+        showLogViewerDialog(context);
+    }
   }
 
   @override

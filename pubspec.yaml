@@ -28,6 +28,7 @@ dev_dependencies:
   freezed: ^4.0.3
   json_serializable: ^6.15.2
   mocktail: ^1.0.5
+  shared_preferences_platform_interface: ^2.4.1
 
 flutter:
   uses-material-design: true

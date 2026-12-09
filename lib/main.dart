@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/misc.dart';
 import 'core/config/app_config.dart';
 import 'core/network/provider_retry.dart';
 import 'core/utils/app_logger.dart';
+import 'features/log_viewer/presentation/widgets/api_log_bubble.dart';
 import 'features/log_viewer/presentation/widgets/log_viewer_tap_trigger.dart';
+import 'features/log_viewer/presentation/widgets/popup_route_observer.dart';
 
 void main() {
   runZonedGuarded(
@@ -33,6 +35,9 @@ void main() {
 Object _unwrap(Object error) =>
     error is ProviderException ? _unwrap(error.exception) : error;
 
+final _navigatorKey = GlobalKey<NavigatorState>();
+final _popupRouteObserver = PopupRouteObserver();
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -40,7 +45,14 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Flutter Demo',
+      navigatorKey: _navigatorKey,
+      navigatorObservers: [_popupRouteObserver],
       theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.deepPurple)),
+      builder: (context, child) => ApiLogBubble(
+        navigatorKey: _navigatorKey,
+        popupObserver: _popupRouteObserver,
+        child: child!,
+      ),
       home: const Scaffold(
         body: Center(child: LogViewerTapTrigger(child: FlutterLogo(size: 96))),
       ),

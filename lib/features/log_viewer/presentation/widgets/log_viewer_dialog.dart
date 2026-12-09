@@ -7,8 +7,11 @@ import '../../../../core/network/log_viewer/log_viewer_providers.dart';
 // A dev-only tool: its strings are plain English on purpose and are not
 // localized (see FEATURE.md).
 
-Future<void> showLogViewerDialog(BuildContext context) =>
-    showDialog<void>(context: context, builder: (_) => const LogViewerDialog());
+Future<void> showLogViewerDialog(BuildContext context) => showDialog<void>(
+  context: context,
+  barrierDismissible: false,
+  builder: (_) => const LogViewerDialog(),
+);
 
 class LogViewerDialog extends ConsumerWidget {
   const LogViewerDialog({super.key});

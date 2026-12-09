@@ -150,6 +150,7 @@ chiếu với `AGENTS.md` và các skill trong `.agents/skills/`:
 | Ảnh mạng hoặc ảnh lớn không có `cacheWidth` / `cacheHeight` | Nên sửa |
 | Ô tìm kiếm gọi API theo từng phím, không debounce | Nên sửa |
 | Widget watch cả state trong khi chỉ dùng một field, làm cả màn hình dựng lại | Nên sửa |
+| Widget test, golden test hoặc integration test (`testWidgets`, `pumpWidget`, `matchesGoldenFile`, `integration_test/`) mà người dùng không yêu cầu | Chặn |
 | Test thiếu error case hoặc boundary case, assert yếu | Nên sửa |
 
 Chỉ báo lỗi nằm trong phần diff của nhánh. Lỗi có từ trước thì gom vào một mục

@@ -14,7 +14,7 @@ Map<String, Object?> requestLog(Object id, RequestOptions options) => {
     'method': options.method,
     'uri': options.uri.toString(),
     'headers': Map.of(options.headers),
-    'data': _body(options.data),
+    'data': loggableBody(options.data),
     'queryParameters': Map.of(options.queryParameters),
   },
 };
@@ -25,7 +25,7 @@ Map<String, Object?> responseLog(Object id, Response<Object?> response) => {
     'status': response.statusCode,
     'message': response.statusMessage,
     'uri': response.requestOptions.uri.toString(),
-    'data': _body(response.data),
+    'data': loggableBody(response.data),
   },
 };
 
@@ -41,7 +41,7 @@ Map<String, Object?> errorLog(Object id, DioException error) {
       'errors': body is Map && body['errors'] is List
           ? body['errors']
           : const <Object>[],
-      'data': _body(body),
+      'data': loggableBody(body),
     },
   };
 }
@@ -51,9 +51,9 @@ Map<String, Object?> errorLog(Object id, DioException error) {
 String encodeLog(Map<String, Object?> log) =>
     jsonEncode(log, toEncodable: (value) => value.toString());
 
-// File content is left out: encoding megabytes of bytes as a JSON array runs
-// on the UI isolate and freezes the app.
-Object? _body(Object? data) => switch (data) {
+/// [data] with file content left out: encoding megabytes of bytes as a JSON
+/// array runs on the UI isolate and freezes the app.
+Object? loggableBody(Object? data) => switch (data) {
   FormData() => {
     'fields': {for (final field in data.fields) field.key: field.value},
     'files': [
