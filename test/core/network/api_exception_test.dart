@@ -104,6 +104,48 @@ void main() {
     });
   });
 
+  group('cause', () {
+    for (final dioType in [
+      DioExceptionType.badCertificate,
+      DioExceptionType.transformTimeout,
+      DioExceptionType.unknown,
+    ]) {
+      test('keeps the underlying error of ${dioType.name}', () {
+        const underlying = FormatException('Unexpected character');
+
+        final result = ApiException.fromDio(
+          DioException(
+            requestOptions: RequestOptions(path: '/orders'),
+            type: dioType,
+            error: underlying,
+          ),
+        );
+
+        expect(result.cause, same(underlying));
+      });
+    }
+
+    test('names the type of the cause in toString', () {
+      final result = ApiException.fromDio(
+        DioException(
+          requestOptions: RequestOptions(path: '/orders'),
+          error: const FormatException('Unexpected character'),
+        ),
+      );
+
+      expect(result.toString(), contains('cause: FormatException'));
+    });
+
+    test('is null when the server answered', () {
+      final result = ApiException.fromDio(
+        dioError(DioExceptionType.badResponse, status: 500),
+      );
+
+      expect(result.cause, isNull);
+      expect(result.toString(), isNot(contains('cause')));
+    });
+  });
+
   group('isTransient', () {
     const cases = [
       (ApiErrorType.timeout, null, true),

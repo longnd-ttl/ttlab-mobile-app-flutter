@@ -28,6 +28,7 @@ class ApiException implements Exception {
     this.code,
     this.message,
     this.errors = const [],
+    this.cause,
   });
 
   /// Reads the server's error body `{code, message, errors: [...]}` when there
@@ -55,6 +56,7 @@ class ApiException implements Exception {
       DioExceptionType.unknown => ApiException(
         type: ApiErrorType.unknown,
         statusCode: statusCode,
+        cause: e.error,
       ),
     };
   }
@@ -95,6 +97,10 @@ class ApiException implements Exception {
   final String? message;
   final List<ApiErrorDetail> errors;
 
+  /// The error behind an [ApiErrorType.unknown], such as a `FormatException`
+  /// from a malformed body or a `HandshakeException`, kept for the logs.
+  final Object? cause;
+
   /// Whether sending the same request again later may succeed: a timeout, no
   /// connection, or a 5xx. A 4xx or a business error fails the same way every
   /// time.
@@ -112,7 +118,9 @@ class ApiException implements Exception {
   @override
   String toString() {
     final keys = errors.map((e) => e.errorKey).nonNulls.join(', ');
+    // Only the type of the cause: a FormatException carries part of the body.
     return 'ApiException(${type.name}, status: $statusCode, code: $code'
-        '${keys.isEmpty ? '' : ', errorKeys: [$keys]'})';
+        '${keys.isEmpty ? '' : ', errorKeys: [$keys]'}'
+        '${cause == null ? '' : ', cause: ${cause.runtimeType}'})';
   }
 }

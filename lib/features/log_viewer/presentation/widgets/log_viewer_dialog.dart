@@ -10,16 +10,54 @@ import '../../../../core/network/log_viewer/log_viewer_providers.dart';
 Future<void> showLogViewerDialog(BuildContext context) =>
     showDialog<void>(context: context, builder: (_) => const LogViewerDialog());
 
-class LogViewerDialog extends ConsumerStatefulWidget {
+class LogViewerDialog extends ConsumerWidget {
   const LogViewerDialog({super.key});
 
   @override
-  ConsumerState<LogViewerDialog> createState() => _LogViewerDialogState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final endpoint = ref.watch(logViewerEndpointControllerProvider);
+    // The field must not start empty while the saved address is loading:
+    // saving an empty field turns sending logs off.
+    if (endpoint.isLoading && !endpoint.hasValue) {
+      return const _LoadingDialog();
+    }
+    return _EndpointForm(savedEndpoint: endpoint.value);
+  }
 }
 
-class _LogViewerDialogState extends ConsumerState<LogViewerDialog> {
+class _LoadingDialog extends StatelessWidget {
+  const _LoadingDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Log Viewer'),
+      content: const Center(
+        heightFactor: 1,
+        child: CircularProgressIndicator(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+      ],
+    );
+  }
+}
+
+class _EndpointForm extends ConsumerStatefulWidget {
+  const _EndpointForm({required this.savedEndpoint});
+
+  final Uri? savedEndpoint;
+
+  @override
+  ConsumerState<_EndpointForm> createState() => _EndpointFormState();
+}
+
+class _EndpointFormState extends ConsumerState<_EndpointForm> {
   late final _input = TextEditingController(
-    text: ref.read(logViewerEndpointControllerProvider).value?.toString(),
+    text: widget.savedEndpoint?.toString(),
   );
   String? _error;
 

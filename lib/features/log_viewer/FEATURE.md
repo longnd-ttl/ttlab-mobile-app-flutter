@@ -51,6 +51,7 @@ sequenceDiagram
 |---|---|
 | Địa chỉ nhập sai định dạng | Hiện lỗi dưới ô nhập, không lưu |
 | Ô nhập để trống rồi Save | Như Clear: xoá địa chỉ, ngừng gửi log |
+| Mở popup khi địa chỉ đã lưu chưa tải xong (vừa mở app, chưa có request nào) | Popup hiện vòng chờ, chỉ có nút Cancel; tải xong mới hiện ô nhập đã điền sẵn địa chỉ, để Save không vô tình xoá địa chỉ đang lưu |
 | Bản prod | Chạm 10 lần không có tác dụng, không gửi log nào |
 | Không kết nối được tới Log Viewer | Bỏ qua, request thật vẫn chạy bình thường |
 | Access token hết hạn, app refresh rồi gửi lại | Lần gửi lại hiện thêm một log request cùng `id` với request gốc; lệnh refresh token cũng có log riêng |

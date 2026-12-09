@@ -51,28 +51,15 @@ class AuthInterceptor extends Interceptor {
     RequestInterceptorHandler handler,
   ) async {
     if (options.extra[skipAuthKey] == true) return handler.next(options);
-    try {
-      var tokens = await _readTokens();
-      if (tokens != null && tokens.expiresSoon(_clock())) {
-        await _refresh();
-        tokens = await _readTokens();
-      }
-      if (tokens != null) {
-        options.headers['Authorization'] = 'Bearer ${tokens.accessToken}';
-      }
-      handler.next(options);
-    } catch (error, stackTrace) {
-      // An exception escaping an async interceptor leaves the request hanging
-      // forever, so it is turned into a failed request instead.
-      handler.reject(
-        DioException(
-          requestOptions: options,
-          error: error,
-          stackTrace: stackTrace,
-        ),
-        true,
-      );
+    var tokens = await _readTokens();
+    if (tokens != null && tokens.expiresSoon(_clock())) {
+      await _refresh();
+      tokens = await _readTokens();
     }
+    if (tokens != null) {
+      options.headers['Authorization'] = 'Bearer ${tokens.accessToken}';
+    }
+    handler.next(options);
   }
 
   @override
