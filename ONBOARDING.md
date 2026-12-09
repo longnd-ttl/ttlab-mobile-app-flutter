@@ -78,23 +78,25 @@ Bạn lướt qua một lượt, rồi mở lại đúng skill đó khi review t
 
 `/team-review` luôn review **nhánh đang checkout** (HEAD). Tham số phía sau
 không phải thứ được review mà là **mốc gốc**: skill review các commit từ chỗ
-HEAD tách khỏi mốc đó tới HEAD, cộng thêm phần chưa commit. Mốc có thể là tên
-nhánh hoặc mã commit.
+HEAD tách khỏi mốc đó tới HEAD, cộng thêm phần chưa commit (cả file mới chưa
+`git add`). Mốc có thể là tên nhánh hoặc mã commit. Không có commit nào sau mốc
+thì skill chỉ review phần chưa commit.
 
 | Lệnh | Khi nào dùng | Review những gì |
 |---|---|---|
 | `/team-review` | Trường hợp thường gặp: đang ở nhánh feature tách từ `main` | Mọi commit của nhánh chưa có trên `main` |
 | `/team-review <nhánh>` | Nhánh của bạn tách từ nhánh khác `main` (ví dụ `develop`, hoặc một nhánh feature cha) | Chỉ commit của bạn, không kéo theo commit của nhánh cha |
 | `/team-review <commit>` | Đang làm thẳng trên `main`, hoặc chỉ muốn review từ một mốc trở đi (ví dụ từ sau lần review trước) | Các commit **sau** commit mốc, không gồm chính commit đó |
+| `/team-review HEAD` | Chỉ muốn review code đang sửa, chưa commit, trước khi commit | Chỉ phần chưa commit. Đang ở `main` thì gõ `/team-review` cũng ra kết quả này |
 
 Hai lỗi hay gặp:
 
 - Muốn review nhánh `feature-x` thì `git checkout feature-x` rồi gọi
   `/team-review`, **không** gọi `/team-review feature-x`. Gọi như vậy là lấy
   `feature-x` làm mốc, nên review nhầm phạm vi.
-- Đang ở `main` mà gọi không tham số thì không có commit nào để review. Lấy mã
-  commit ngay trước phần cần review bằng `git log --oneline` rồi gọi
-  `/team-review <mã commit>`.
+- Đang ở `main` mà gọi không tham số thì skill chỉ review phần chưa commit.
+  Muốn review cả các commit đã làm thì lấy mã commit ngay trước phần cần
+  review bằng `git log --oneline` rồi gọi `/team-review <mã commit>`.
 
 ### Test-first khi chưa có test case của QC
 
@@ -134,7 +136,7 @@ nghiệp vụ ghi vào `FEATURE.md`, và review diff trước khi commit.
 | `✗ Vi phạm quy tắc của team` (pre-commit) | `tool/check_rules.dart` phát hiện vi phạm, mỗi dòng có `file:line` và tên quy tắc | Đưa nguyên thông báo cho AI agent sửa, hoặc tự sửa theo `AGENTS.md` |
 | `✗ ...` từ `commit-msg` | Message sai định dạng: tiếng Việt, nhiều dòng, chữ đầu viết thường, có `Co-Authored-By` | Nhờ AI agent đề xuất lại message theo skill `commit-message` |
 | `/team-review` kết luận **CHƯA ĐẠT** | Còn lỗi chặn | Sửa theo cột "Cách sửa" trong báo cáo, rồi gọi lại |
-| `/team-review` báo không có commit nào để review | HEAD trùng với mốc gốc, thường do đang ở `main` mà gọi không tham số | Gọi `/team-review <mã commit mốc>`, xem mục **Dùng `/team-review`** |
+| `/team-review` báo không có gì để review | Không có commit nào sau mốc gốc và cũng không có thay đổi chưa commit | Gọi `/team-review <mã commit mốc>` với mốc là commit ngay trước phần cần review, xem mục **Dùng `/team-review`** |
 
 Không dùng `git commit --no-verify` để lách hook. Repo không có CI, nên hook và
 `/team-review` là hai lớp chặn duy nhất trước khi code tới tay người review.

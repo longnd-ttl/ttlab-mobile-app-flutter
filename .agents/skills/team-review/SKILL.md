@@ -31,11 +31,17 @@ BASE=$(git merge-base HEAD <nhánh gốc>)
 git log --no-merges --format='%h %s' $BASE..HEAD   # các commit cần review
 git diff --name-only $BASE...HEAD                   # các file đã đổi
 git status --short                                  # thay đổi chưa commit
+git ls-files --others --exclude-standard            # file mới chưa add
 ```
 
-Có thay đổi chưa commit thì vẫn review, nhưng tách riêng trong báo cáo dưới
-mục "Chưa commit". Nhánh không có commit nào so với gốc thì báo lại cho người
-dùng và dừng.
+Có thay đổi chưa commit (kể cả file mới chưa add) thì vẫn review, nhưng tách
+riêng trong báo cáo dưới mục "Chưa commit".
+
+| Commit so với mốc | Thay đổi chưa commit | Làm gì |
+|---|---|---|
+| Có | Có hoặc không | Review các commit, cộng phần chưa commit |
+| Không | Có | **Chỉ review phần chưa commit**: bỏ qua bước 3 (commit message), các bước khác áp cho phần chưa commit. Ghi `Phạm vi: chỉ thay đổi chưa commit, <m> file` |
+| Không | Không | Báo lại cho người dùng là không có gì để review, rồi dừng |
 
 ## Bước 2 — Kiểm tra bằng máy
 
@@ -48,6 +54,18 @@ dart run tool/check_rules.dart <các file .dart đã đổi trong lib/ và test/
 flutter test
 ```
 
+Danh sách file cho `check_rules` phải gồm **cả** file đổi trong các commit lẫn
+file chưa commit và file mới chưa add. Bỏ sót phần chưa commit thì báo cáo ghi
+"check_rules ✓" cho code chưa được kiểm:
+
+```bash
+{ git diff --name-only $BASE...HEAD; git diff --name-only HEAD; \
+  git ls-files --others --exclude-standard; } \
+  | grep -E '^(lib|test)/.*\.dart$' | grep -vE '\.(g|freezed)\.dart$' | sort -u
+```
+
+File đã bị xoá không còn trên đĩa thì bỏ khỏi danh sách trước khi chạy.
+
 - `dart format` liệt kê file chưa format → mỗi file là một lỗi **Chặn**.
 - `flutter analyze`: error và warning là **Chặn**, info là **Nên sửa**.
 - `check_rules.dart`: mọi vi phạm là **Chặn**.
@@ -57,7 +75,8 @@ flutter test
 
 ## Bước 3 — Commit message
 
-Với **từng** commit trong phạm vi:
+Với **từng** commit trong phạm vi. Không có commit nào (chỉ review phần chưa
+commit) thì bỏ qua bước này.
 
 ```bash
 f=$(mktemp) && git log -1 --format=%B <sha> > "$f" && bash tool/git-hooks/commit-msg "$f"
@@ -105,7 +124,8 @@ dựa trên diff thật của commit đó.
 
 ## Bước 4 — Quy tắc máy không kiểm tra được
 
-Đọc `git diff $BASE...HEAD -- lib test` và các file `FEATURE.md` liên quan, đối
+Đọc `git diff $BASE...HEAD -- lib test`, phần chưa commit (`git diff HEAD -- lib test`
+và nội dung các file mới chưa add), cùng các file `FEATURE.md` liên quan, đối
 chiếu với `AGENTS.md` và các skill trong `.agents/skills/`:
 
 | Kiểm tra | Mức |
@@ -176,6 +196,7 @@ Viết bằng tiếng Việt, theo đúng khung sau:
 (hoặc: ĐẠT — có thể push / tạo PR)
 
 Phạm vi: <n> commit từ <base> (<sha ngắn>) tới HEAD, <m> file
+(hoặc: Phạm vi: chỉ thay đổi chưa commit, <m> file)
 
 ### Kiểm tra bằng máy
 | Bước | Kết quả |
