@@ -27,7 +27,9 @@ câu hỏi của AI agent, review kết quả và tự commit.
    ```
 
    `APP_ENV` nhận `dev`, `stg` hoặc `prod`. Thiếu hoặc sai giá trị thì app coi là
-   `prod`: các công cụ dev như Log Viewer sẽ không xuất hiện.
+   `prod`: các công cụ dev như Log Viewer sẽ không xuất hiện. Thiếu hoặc sai
+   `API_BASE_URL` (phải là URL `http` / `https` đầy đủ) thì app dừng ngay lúc
+   khởi động và log lỗi chỉ ra cờ `--dart-define` còn thiếu.
 
 3. Mở công cụ AI agent bạn dùng và kiểm tra đã thấy các skill `feature`,
    `fixbug`, `team-review`:

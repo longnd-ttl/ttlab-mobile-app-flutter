@@ -216,14 +216,15 @@ như nhau. Cờ này chỉ dùng cho chính sách retry của provider (xem skil
 | `api_exception.dart`, `api_error_detail.dart` | Kiểu lỗi duy nhất ra khỏi `data/` |
 | `interceptors/auth_interceptor.dart` | Gắn `Bearer`, refresh trước 30 s khi sắp hết hạn, refresh một lần cho nhiều 401 đồng thời rồi gọi lại request |
 | `interceptors/error_interceptor.dart` | Log mỗi lỗi mạng đúng một lần (4xx: `w`, còn lại: `e`) |
+| `interceptors/time_zone_interceptor.dart` | Gắn `x-timezone`, tính lại cho từng request vì múi giờ đổi khi app vẫn mở |
 | `auth/` | `AuthTokens`, `TokenStorage` (secure storage), `TokenRefresher`, `SessionExpiryController` |
-| `client_headers.dart` | Header `x-client-*`, `x-current-version`, `x-timezone` |
+| `client_headers.dart` | Header cố định `x-client-*`, `x-current-version` |
 | `network_providers.dart` | `dioProvider`, `apiClientProvider`, `tokenStorageProvider` |
 | `log_viewer/` | `LogViewerInterceptor` gửi request / response / lỗi sang app Log Viewer trên máy dev; chỉ có ở `APP_ENV` dev và stg (xem `lib/features/log_viewer/FEATURE.md`) |
 | `provider_retry.dart` | Chính sách retry cho `ProviderScope` |
 
-Thứ tự interceptor: `AuthInterceptor`, `LogViewerInterceptor` (chỉ dev, stg),
-rồi `ErrorInterceptor` (luôn đứng cuối). Không thêm interceptor nào khác log
+Thứ tự interceptor: `TimeZoneInterceptor`, `AuthInterceptor`, `LogViewerInterceptor`
+(chỉ dev, stg), rồi `ErrorInterceptor` (luôn đứng cuối). Không thêm interceptor nào khác log
 body / header: body và header chứa token và dữ liệu cá nhân. `LogViewerInterceptor`
 là ngoại lệ duy nhất — nó không ghi ra log của app mà chỉ gửi tới địa chỉ dev tự
 nhập, và không có trong bản prod.

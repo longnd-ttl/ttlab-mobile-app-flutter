@@ -156,6 +156,11 @@ import ngược lại, không import chéo giữa các feature (dùng `core/` ch
   `Model`, controller bằng `Controller`, repository bằng `Repository`.
 - `const` constructor cho mọi widget không đổi. Widget vượt ~150 dòng phải tách.
 - Không commit `print()` / `debugPrint()` — xem mục Log và xử lý lỗi bên dưới.
+- **Ngoại lệ cho công cụ dev** chỉ có ở `APP_ENV` dev và stg (hiện có: Log
+  Viewer): được hardcode chuỗi hiển thị tiếng Anh thay vì dùng localization, và
+  được gửi header, body, token nguyên văn tới địa chỉ do dev tự nhập. Mỗi ngoại
+  lệ phải ghi trong mục "Ngoại lệ so với `AGENTS.md`" của `FEATURE.md` công cụ
+  đó. Code chạy ở prod không có ngoại lệ nào.
 
 ## Log và xử lý lỗi
 
@@ -176,7 +181,8 @@ import ngược lại, không import chéo giữa các feature (dùng `core/` ch
   chặn các trường hợp còn lại.
 - Cấm log vô ích: `'start'`, `'here'`, tên hàm, log trong `build()`, log trong
   vòng lặp, log dump cả object. Một sự kiện chỉ log ở đúng một tầng.
-- Không log mật khẩu, token, OTP, thông tin cá nhân.
+- Không log mật khẩu, token, OTP, thông tin cá nhân. Ngoại lệ duy nhất là
+  công cụ dev ở dev và stg (xem mục Quy tắc code chung).
 
 Chi tiết và ví dụ: xem skill `logging`.
 

@@ -58,21 +58,15 @@ String _$logViewerEndpointStoreHash() =>
     r'34001a118e2cd42c00094945a07e4461380b9a08';
 
 /// The Log Viewer endpoint, or null while sending logs is off.
-// keepAlive: the Dio interceptor reads it on every request, and it must not
-// be reloaded from storage each time no widget watches it.
 
 @ProviderFor(LogViewerEndpointController)
 final logViewerEndpointControllerProvider =
     LogViewerEndpointControllerProvider._();
 
 /// The Log Viewer endpoint, or null while sending logs is off.
-// keepAlive: the Dio interceptor reads it on every request, and it must not
-// be reloaded from storage each time no widget watches it.
 final class LogViewerEndpointControllerProvider
     extends $AsyncNotifierProvider<LogViewerEndpointController, Uri?> {
   /// The Log Viewer endpoint, or null while sending logs is off.
-  // keepAlive: the Dio interceptor reads it on every request, and it must not
-  // be reloaded from storage each time no widget watches it.
   LogViewerEndpointControllerProvider._()
     : super(
         from: null,
@@ -96,8 +90,6 @@ String _$logViewerEndpointControllerHash() =>
     r'0ec8673abced285a9b25487fd29c911c067b8105';
 
 /// The Log Viewer endpoint, or null while sending logs is off.
-// keepAlive: the Dio interceptor reads it on every request, and it must not
-// be reloaded from storage each time no widget watches it.
 
 abstract class _$LogViewerEndpointController extends $AsyncNotifier<Uri?> {
   FutureOr<Uri?> build();

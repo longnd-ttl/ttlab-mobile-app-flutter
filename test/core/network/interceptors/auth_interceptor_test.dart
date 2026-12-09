@@ -21,6 +21,26 @@ class FakeAuthServer {
       : jsonResponse(unauthorizedBody, status: 401);
 }
 
+/// Throws on [read] the way a Keystore entry that can no longer be decrypted
+/// does, until [clear] deletes it.
+class UnreadableTokenStorage extends InMemoryTokenStorage {
+  UnreadableTokenStorage() : super(tokensFor('access-1'));
+
+  bool unreadable = true;
+
+  @override
+  Future<AuthTokens?> read() async {
+    if (unreadable) throw const FormatException('cannot decrypt');
+    return super.read();
+  }
+
+  @override
+  Future<void> clear() async {
+    unreadable = false;
+    await super.clear();
+  }
+}
+
 void main() {
   late InMemoryTokenStorage storage;
   late FakeAuthServer server;
@@ -28,6 +48,7 @@ void main() {
   late ApiClient client;
   late int refreshCalls;
   late int sessionExpiredCalls;
+  late AuthTokens? tokensWhenSessionExpired;
   late Future<AuthTokens> Function(String refreshToken) refreshBehaviour;
 
   setUp(() {
@@ -36,6 +57,7 @@ void main() {
     adapter = FakeHttpAdapter((request) => server(request));
     refreshCalls = 0;
     sessionExpiredCalls = 0;
+    tokensWhenSessionExpired = null;
     refreshBehaviour = (_) async => tokensFor('access-2');
 
     final dio = fakeDio(adapter);
@@ -47,13 +69,31 @@ void main() {
           return refreshBehaviour(refreshToken);
         },
         replay: dio.fetch,
-        onSessionExpired: () => sessionExpiredCalls++,
+        onSessionExpired: () {
+          sessionExpiredCalls++;
+          tokensWhenSessionExpired = storage.tokens;
+        },
         clock: () => fixedNow,
       ),
       ErrorInterceptor(),
     ]);
     client = ApiClient(dio);
   });
+
+  ApiClient clientWith(InMemoryTokenStorage tokenStorage) {
+    final dio = fakeDio(adapter);
+    dio.interceptors.addAll([
+      AuthInterceptor(
+        storage: tokenStorage,
+        refreshTokens: refreshBehaviour,
+        replay: dio.fetch,
+        onSessionExpired: () => sessionExpiredCalls++,
+        clock: () => fixedNow,
+      ),
+      ErrorInterceptor(),
+    ]);
+    return ApiClient(dio);
+  }
 
   DioException refreshRejectedWith(int status) {
     final request = RequestOptions(path: '/auth/refresh-token');
@@ -120,6 +160,38 @@ void main() {
 
       expect(sentTokens(), ['Bearer access-1']);
     });
+
+    test(
+      'sends the old token when the early refresh response is unreadable',
+      () async {
+        storage.tokens = tokensFor(
+          'access-1',
+          validFor: const Duration(seconds: 10),
+        );
+        server.validToken = 'access-1';
+        refreshBehaviour = (_) async =>
+            AuthTokens.fromServer(const {}, now: fixedNow);
+
+        await client.get('/me');
+
+        expect(sentTokens(), ['Bearer access-1']);
+        expect(sessionExpiredCalls, 0);
+      },
+    );
+
+    test('ends the session and sends no token when the stored tokens are '
+        'unreadable', () async {
+      final unreadable = UnreadableTokenStorage();
+
+      await expectLater(
+        clientWith(unreadable).get('/me'),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)),
+      );
+
+      expect(sentTokens(), [null]);
+      expect(sessionExpiredCalls, 1);
+      expect(await unreadable.read(), isNull);
+    });
   });
 
   group('onError on a 401', () {
@@ -183,6 +255,16 @@ void main() {
         },
       );
     }
+
+    test('clears the tokens before reporting the session as expired', () async {
+      refreshBehaviour = (_) async => throw refreshRejectedWith(401);
+      tokensWhenSessionExpired = tokensFor('not-reported');
+
+      await expectLater(client.get('/me'), throwsA(isA<ApiException>()));
+
+      expect(sessionExpiredCalls, 1);
+      expect(tokensWhenSessionExpired, isNull);
+    });
 
     test(
       'keeps the session when the refresh fails for lack of network',

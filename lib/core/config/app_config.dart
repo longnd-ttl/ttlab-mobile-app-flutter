@@ -18,3 +18,20 @@ abstract final class AppConfig {
 
   static const refreshTokenPath = '/auth/refresh-token';
 }
+
+/// Throws a [StateError] unless [url] is an absolute http(s) URL, so a build
+/// made without `--dart-define=API_BASE_URL` stops at startup instead of
+/// failing on every request.
+void checkApiBaseUrl(String url) {
+  final uri = Uri.tryParse(url);
+  final isHttpUrl =
+      uri != null &&
+      (uri.isScheme('http') || uri.isScheme('https')) &&
+      uri.host.isNotEmpty;
+  if (!isHttpUrl) {
+    throw StateError(
+      'API_BASE_URL "$url" is not an http(s) URL, '
+      'pass it with --dart-define=API_BASE_URL=<url>',
+    );
+  }
+}

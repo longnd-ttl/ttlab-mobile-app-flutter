@@ -11,6 +11,7 @@ import 'auth/token_storage.dart';
 import 'client_headers.dart';
 import 'interceptors/auth_interceptor.dart';
 import 'interceptors/error_interceptor.dart';
+import 'interceptors/time_zone_interceptor.dart';
 import 'log_viewer/log_viewer_providers.dart';
 
 part 'network_providers.g.dart';
@@ -31,16 +32,18 @@ Dio dio(Ref ref) {
     headers: clientHeaders(
       platform: defaultTargetPlatform,
       appVersion: AppConfig.appVersion,
-      timeZoneOffset: DateTime.now().timeZoneOffset,
     ),
   );
   final logViewer = AppConfig.environment.hasLogViewer
       ? ref.watch(logViewerInterceptorProvider)
       : null;
-  final refreshDio = Dio(options);
-  if (logViewer != null) refreshDio.interceptors.add(logViewer);
+  final timeZone = TimeZoneInterceptor(
+    timeZoneOffset: () => DateTime.now().timeZoneOffset,
+  );
+  final refreshDio = Dio(options)..interceptors.addAll([timeZone, ?logViewer]);
   final dio = Dio(options);
   dio.interceptors.addAll([
+    timeZone,
     AuthInterceptor(
       storage: ref.watch(tokenStorageProvider),
       refreshTokens: TokenRefresher(

@@ -16,7 +16,11 @@ enum _RefreshResult { refreshed, rejected, failed }
 ///   once. Concurrent 401s share one refresh call.
 /// - When the server rejects the refresh token (401/403), clears the stored
 ///   tokens and calls `onSessionExpired`. A refresh that fails for any other
-///   reason keeps the session and lets the original 401 through.
+///   reason, including a response it cannot read, keeps the session and lets
+///   the original 401 through.
+/// - When the stored tokens cannot be read (an entry the Keystore can no
+///   longer decrypt), clears them, calls `onSessionExpired` and sends the
+///   request without a token.
 ///
 /// Must be added before `ErrorInterceptor`, so a 401 it recovers from is never
 /// logged as a failure.
@@ -48,10 +52,10 @@ class AuthInterceptor extends Interceptor {
   ) async {
     if (options.extra[skipAuthKey] == true) return handler.next(options);
     try {
-      var tokens = await _storage.read();
+      var tokens = await _readTokens();
       if (tokens != null && tokens.expiresSoon(_clock())) {
         await _refresh();
-        tokens = await _storage.read();
+        tokens = await _readTokens();
       }
       if (tokens != null) {
         options.headers['Authorization'] = 'Bearer ${tokens.accessToken}';
@@ -84,7 +88,7 @@ class AuthInterceptor extends Interceptor {
       return handler.next(err);
     }
     try {
-      final current = await _storage.read();
+      final current = await _readTokens();
       final alreadyRefreshed =
           current != null && current.accessToken != sentToken;
       final canReplay =
@@ -126,8 +130,23 @@ class AuthInterceptor extends Interceptor {
   Future<_RefreshResult> _refresh() => _inFlightRefresh ??= _doRefresh()
       .whenComplete(() => _inFlightRefresh = null);
 
+  Future<AuthTokens?> _readTokens() async {
+    try {
+      return await _storage.read();
+    } catch (error, stackTrace) {
+      AppLogger.e(
+        _tag,
+        'stored tokens are unreadable, ending the session',
+        error,
+        stackTrace,
+      );
+      await _endSession();
+      return null;
+    }
+  }
+
   Future<_RefreshResult> _doRefresh() async {
-    final tokens = await _storage.read();
+    final tokens = await _readTokens();
     if (tokens == null) return _RefreshResult.rejected;
     try {
       await _storage.save(await _refreshTokens(tokens.refreshToken));
@@ -147,11 +166,19 @@ class AuthInterceptor extends Interceptor {
         'token refresh failed with ${e.type.name}, keeping the session',
       );
       return _RefreshResult.failed;
+    } catch (error, stackTrace) {
+      AppLogger.e(
+        _tag,
+        'token refresh response is unreadable, keeping the session',
+        error,
+        stackTrace,
+      );
+      return _RefreshResult.failed;
     }
   }
 
   Future<void> _endSession() async {
-    _onSessionExpired();
     await _storage.clear();
+    _onSessionExpired();
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 
+import 'core/config/app_config.dart';
 import 'core/network/provider_retry.dart';
 import 'core/utils/app_logger.dart';
 import 'features/log_viewer/presentation/widgets/log_viewer_tap_trigger.dart';
@@ -12,6 +13,7 @@ void main() {
   runZonedGuarded(
     () {
       WidgetsFlutterBinding.ensureInitialized();
+      checkApiBaseUrl(AppConfig.apiBaseUrl);
       FlutterError.onError = (details) {
         FlutterError.presentError(details);
         final error = _unwrap(details.exception);
