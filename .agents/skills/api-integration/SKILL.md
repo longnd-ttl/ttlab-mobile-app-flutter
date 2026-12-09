@@ -45,11 +45,13 @@ Future<OrderModel> createOrder(CreateOrderRequest request) async {
 
 ## Viết model
 
-Dùng `freezed` + `json_serializable`:
+Dùng `freezed` 4.x + `json_serializable`. Class luôn khai báo `abstract class`
+(hoặc `sealed class` cho union): từ freezed 3, viết `class` trơn sẽ báo lỗi
+thiếu implementation sau khi chạy `build_runner`.
 
 ```dart
 @freezed
-class OrderModel with _$OrderModel {
+abstract class OrderModel with _$OrderModel {
   const factory OrderModel({
     required String id,
     required int totalAmount,
@@ -99,6 +101,40 @@ if (e is ApiException && e.statusCode == 401) {
   ref.read(authControllerProvider.notifier).logout();
 }
 ```
+
+### Lỗi tạm thời: `isTransient`
+
+`ApiException` có cờ `isTransient` cho biết gọi lại sau một lúc **có thể**
+thành công: timeout, mất kết nối, hoặc server trả 5xx. Lỗi 4xx và lỗi nghiệp vụ
+không phải lỗi tạm thời: gọi lại bao nhiêu lần cũng ra kết quả như nhau. Cờ này
+được tính một lần trong `ApiException.fromDio`, và chỉ dùng cho chính sách
+retry của provider (xem skill `riverpod-state`, mục Retry khi provider lỗi).
+
+```dart
+// lib/core/network/api_exception.dart
+class ApiException implements Exception {
+  ApiException(this.message, {this.statusCode, this.isTransient = false});
+
+  final String message;
+  final int? statusCode;
+  final bool isTransient;
+}
+
+bool _isTransient(DioException e) => switch (e.type) {
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout ||
+      DioExceptionType.connectionError =>
+        true,
+      DioExceptionType.badResponse => (e.response?.statusCode ?? 0) >= 500,
+      _ => false,
+    };
+```
+
+`ApiException.fromDio(e)` truyền `isTransient: _isTransient(e)` khi tạo lỗi.
+
+Không tự viết vòng lặp gọi lại API trong `data/` hay `repository/`. Thử lại là
+việc của `providerRetry`, hoặc của người dùng bấm "Thử lại".
 
 Không bắt lỗi rồi trả về `null` hoặc list rỗng để "cho qua" — làm vậy UI sẽ
 hiển thị trạng thái trống thay vì báo lỗi cho người dùng.

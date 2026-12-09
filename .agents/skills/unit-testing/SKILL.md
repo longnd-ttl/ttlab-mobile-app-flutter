@@ -146,8 +146,13 @@ void main() {
 
 ## Mẫu — test controller Riverpod
 
-Luôn tạo `ProviderContainer` với `overrides` và `addTearDown(container.dispose)`.
-Không bao giờ đọc provider qua biến global.
+Luôn tạo container bằng `ProviderContainer.test(...)`: nó tự dispose khi test
+kết thúc, không cần `addTearDown`. Không bao giờ đọc provider qua biến global.
+
+Luôn truyền `retry: (_, _) => null`. Riverpod 3 mặc định tự thử lại provider
+bị lỗi: không tắt thì test nhánh lỗi sẽ thấy state `loading` thay vì `error`,
+và mock repository bị gọi nhiều lần làm `verify(...).called(1)` sai. Chính sách
+retry thật (`providerRetry`) là hàm thuần, test riêng như mọi hàm thuần khác.
 
 ```dart
 class MockProductRepository extends Mock implements ProductRepository {}
@@ -157,13 +162,10 @@ void main() {
 
   setUp(() => repo = MockProductRepository());
 
-  ProviderContainer makeContainer() {
-    final container = ProviderContainer(
-      overrides: [productRepositoryProvider.overrideWithValue(repo)],
-    );
-    addTearDown(container.dispose);
-    return container;
-  }
+  ProviderContainer makeContainer() => ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [productRepositoryProvider.overrideWithValue(repo)],
+      );
 
   test('build exposes the product list returned by the repository', () async {
     when(repo.getProducts).thenAnswer((_) async => [fakeProduct]);

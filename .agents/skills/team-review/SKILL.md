@@ -111,6 +111,11 @@ chiếu với `AGENTS.md` và các skill trong `.agents/skills/`:
 |---|---|
 | Chuỗi hiển thị hardcode trong widget, không qua localization | Chặn |
 | `setState` cho dữ liệu nghiệp vụ; widget gọi thẳng repository hoặc api | Chặn |
+| Sửa trực tiếp list / field trong state (`add`, `remove`, `sort`, gán field) thay vì gán object mới | Chặn |
+| Controller nhận hoặc giữ `BuildContext`, điều hướng, hiện snackbar / dialog | Chặn |
+| Tham số provider family là object có thể bị sửa, hoặc `List` / `Map` tạo mới mỗi lần build | Chặn |
+| Callback truyền object lấy từ `ref.watch` cho controller thay vì truyền id | Nên sửa |
+| Giá trị tính được từ state (tổng, số lượng, danh sách đã lọc) lưu thành field riêng | Nên sửa |
 | `catch` chỉ log rồi đi tiếp, hoặc nuốt lỗi trả `null` / `[]` | Chặn |
 | Đổi hành vi mà không cập nhật `FEATURE.md`; feature mới thiếu `FEATURE.md` | Chặn |
 | Feature mới thiếu unit test cho repository hoặc controller | Chặn |
@@ -118,8 +123,13 @@ chiếu với `AGENTS.md` và các skill trong `.agents/skills/`:
 | Log vô ích còn sót (xem checklist trong skill `logging`) | Chặn |
 | Comment thừa: mô tả lại code, chia khu vực, code chết bị comment | Nên sửa |
 | Widget dài hơn ~150 dòng chưa tách | Nên sửa |
+| `TextEditingController`, `AnimationController`, `Timer`, `StreamSubscription`… tạo ra mà không dispose / `ref.onDispose` | Chặn |
+| Danh sách dài hoặc có phân trang dựng bằng `ListView(children: ...)` / `Column`, không dùng `.builder` hay sliver | Chặn |
+| Sort, filter, format, parse trong `build()` của widget | Nên sửa |
+| Ảnh mạng hoặc ảnh lớn không có `cacheWidth` / `cacheHeight` | Nên sửa |
+| Ô tìm kiếm gọi API theo từng phím, không debounce | Nên sửa |
+| Widget watch cả state trong khi chỉ dùng một field, làm cả màn hình dựng lại | Nên sửa |
 | Test thiếu error case hoặc boundary case, assert yếu | Nên sửa |
-| Thiếu `const` constructor | Nên sửa |
 
 Chỉ báo lỗi nằm trong phần diff của nhánh. Lỗi có từ trước thì gom vào một mục
 "Có sẵn từ trước", không tính vào kết luận.

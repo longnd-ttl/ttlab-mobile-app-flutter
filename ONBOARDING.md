@@ -8,8 +8,11 @@ câu hỏi của AI agent, review kết quả và tự commit.
 
 ## 1. Cài đặt
 
-1. Cài Flutter đúng phiên bản SDK mà `pubspec.yaml` yêu cầu (mục
-   `environment.sdk`). Kiểm tra bằng `dart --version`.
+1. Cài [fvm](https://fvm.app). Phiên bản Flutter của dự án được cố định trong
+   `.fvmrc` (hiện là 3.47.8). Trong thư mục gốc, chạy `fvm install` một lần,
+   rồi kiểm tra bằng `fvm flutter --version`. Máy có Flutter mặc định khác phiên
+   bản thì gọi qua `fvm flutter ...` / `fvm dart ...`, nếu không `pub get` sẽ
+   báo lệch SDK.
 2. Clone repo, rồi chạy trong thư mục gốc:
 
    ```bash
@@ -102,7 +105,47 @@ nghiệp vụ ghi vào `FEATURE.md`, và review diff trước khi commit.
 Không dùng `git commit --no-verify` để lách hook. Repo không có CI, nên hook và
 `/team-review` là hai lớp chặn duy nhất trước khi code tới tay người review.
 
-## 5. Thuật ngữ của team
+## 5. Khi app bị giật lag
+
+Quy tắc hiệu năng bắt buộc khi viết code nằm trong skill `new-feature` (mục
+**Hiệu năng của page và widget**) và `riverpod-state`. Phần này dành cho lúc
+đã có màn hình bị giật, cuộn khựng hoặc tốn bộ nhớ. Nguyên tắc: **đo trước,
+sửa sau, đo lại**. Không sửa theo cảm giác.
+
+1. Chạy ở **profile mode trên máy thật**, ưu tiên máy Android cấu hình thấp
+   hoặc iPhone đời cũ:
+
+   ```bash
+   flutter run --profile
+   ```
+
+   Không đánh giá hiệu năng ở debug mode hay trên simulator: debug mode chậm hơn
+   bản build thật nhiều lần, con số đo được không có ý nghĩa.
+2. Mở DevTools (link in ra trong terminal) → tab **Performance**. Bấm ghi, thao
+   tác lại đúng chỗ bị giật, rồi dừng ghi.
+3. Xem các frame màu đỏ, tức vượt 16 ms (máy 60 Hz) hoặc 8 ms (máy 120 Hz). Với
+   mỗi frame, xem thời gian nằm ở luồng nào:
+
+   | Chậm ở | Nguyên nhân thường gặp | Cách sửa |
+   |---|---|---|
+   | **UI** (Build / Layout) | Watch cả state thay vì một field; widget lớn bị dựng lại vì một thay đổi nhỏ; sort, format, parse trong `build()`; danh sách dài không dùng `.builder` | `select`, tách widget nhỏ, thêm `const`, chuyển xử lý vào controller, dùng `ListView.builder` |
+   | **Raster** | Widget `Opacity`, `ClipPath`, `BackdropFilter`, bóng đổ trong danh sách cuộn; ảnh lớn không giới hạn `cacheWidth` | Bỏ hoặc thay hiệu ứng, đặt `cacheWidth`, bọc `RepaintBoundary` quanh phần tự vẽ lại liên tục (animation, biểu đồ) |
+   | **Khựng một lần** khi tải dữ liệu | Parse JSON lớn trên luồng UI | `compute()` trong tầng `data` (xem skill `riverpod-state`, mục Dữ liệu lớn) |
+
+4. Bật **Track widget rebuilds** trong DevTools (tab Flutter Inspector) để thấy
+   widget nào bị dựng lại quá nhiều lần.
+5. Tốn bộ nhớ, bộ nhớ tăng dần khi mở rồi đóng màn hình nhiều lần: dùng tab
+   **Memory**. Nguyên nhân hay gặp là controller, `Timer`, `StreamSubscription`
+   chưa dispose, hoặc provider `keepAlive` không cần thiết.
+6. Mỗi lần chỉ sửa **một** chỗ rồi đo lại. Ghi số đo trước và sau (thời gian
+   frame, số frame đỏ) vào mô tả PR.
+
+Khi nhờ AI agent sửa, dùng `/fixbug` và đưa kèm kết quả đo: luồng nào chậm,
+widget nào dựng lại nhiều. Không giao kiểu "tối ưu màn hình này cho mượt": AI
+agent sẽ thêm `RepaintBoundary` và `compute()` khắp nơi mà không biết chỗ nào
+thực sự chậm.
+
+## 6. Thuật ngữ của team
 
 | Thuật ngữ | Nghĩa |
 |---|---|
@@ -120,7 +163,7 @@ Không dùng `git commit --no-verify` để lách hook. Repo không có CI, nên
 | Test đỏ / xanh | Test fail / pass. Test-first: test phải đỏ trước khi có code, rồi viết code cho xanh |
 | Mốc khoá test | `git add test/` sau khi xem test đỏ. Từ đó `git diff test/` cho thấy AI agent có sửa test hay không |
 
-## 6. Lệnh thường dùng
+## 7. Lệnh thường dùng
 
 ```bash
 flutter pub get

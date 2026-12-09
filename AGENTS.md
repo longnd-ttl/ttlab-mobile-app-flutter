@@ -136,7 +136,7 @@ lib/
 |---|---|---|
 | `data` | Gọi HTTP, map JSON sang model. **Một hàm chỉ gọi đúng một API.** | Chứa business logic, import repository/presentation |
 | `repository` | Xử lý/ghép dữ liệu, một hàm có thể gọi nhiều API. | Import bất cứ thứ gì trong `presentation`, đụng tới `BuildContext` |
-| `presentation` | UI + controller. Controller gọi trực tiếp hàm của repository. | Widget gọi thẳng repository hoặc api |
+| `presentation` | UI + controller. Controller gọi trực tiếp hàm của repository. | Widget gọi thẳng repository hoặc api; controller giữ `BuildContext`, điều hướng, hiện snackbar / dialog |
 
 Quy tắc import một chiều: `data` ← `repository` ← `presentation`. Không được
 import ngược lại, không import chéo giữa các feature (dùng `core/` cho phần chung).

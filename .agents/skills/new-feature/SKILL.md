@@ -135,6 +135,44 @@ class ProductListPage extends ConsumerWidget {
 }
 ```
 
+### Hiệu năng của page và widget
+
+Bắt buộc với mọi page và widget:
+
+- **Danh sách dài, có phân trang, hoặc không biết trước số phần tử** dùng
+  `ListView.builder` / `ListView.separated` / `GridView.builder` / sliver. Cấm
+  `ListView(children: items.map(...).toList())` và `Column` bọc trong
+  `SingleChildScrollView` cho loại danh sách này: chúng dựng cả những dòng
+  chưa hiện trên màn hình. Chỉ dùng `children:` cho danh sách ngắn, cố định.
+- **`build()` không làm việc nặng.** Sort, filter, group, format ngày giờ hay
+  tiền, regex, `jsonDecode` đều làm sẵn trong repository hoặc controller rồi
+  đưa vào state. `build()` chỉ đọc state và dựng widget.
+- **Ảnh tải từ mạng hoặc ảnh lớn phải giới hạn kích thước giải mã** bằng
+  `cacheWidth` / `cacheHeight` theo kích thước ô hiển thị. Thiếu bước này, ảnh
+  4000 px vẫn được giải mã đầy đủ vào ô 80 px và làm máy yếu hết bộ nhớ.
+- **Tách phần thay đổi thành widget nhỏ.** Một phần nhỏ của màn hình đổi liên
+  tục (bộ đếm, đồng hồ, badge) thì tách thành `ConsumerWidget` riêng và chỉ
+  watch đúng field nó cần (xem skill `riverpod-state`, mục Tối ưu rebuild), để
+  phần còn lại của màn hình không bị dựng lại.
+- **`AnimatedBuilder` / `ValueListenableBuilder` / `StreamBuilder`** truyền phần
+  không đổi qua tham số `child:`, không dựng nó bên trong `builder`.
+- **Dispose mọi thứ tự tạo trong widget**: `TextEditingController`,
+  `ScrollController`, `AnimationController`, `FocusNode`, `Timer`,
+  `StreamSubscription`, huỷ trong `dispose()`.
+
+```dart
+ListView.builder(
+  itemCount: items.length,
+  itemBuilder: (context, i) => ProductTile(product: items[i]),
+);
+
+Image.network(product.thumbnailUrl, cacheWidth: 160);
+```
+
+Không tự thêm `RepaintBoundary`, `compute()` hay tối ưu nào khác khi chưa đo
+được vấn đề. Gặp màn hình giật lag thì đo theo mục **Khi app bị giật lag** trong
+`ONBOARDING.md` trước, rồi mới sửa.
+
 ## Bước 4 — Viết FEATURE.md
 
 Tạo `lib/features/<feature>/FEATURE.md` theo template trong skill `feature-doc`:

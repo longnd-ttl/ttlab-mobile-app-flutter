@@ -147,15 +147,28 @@ void main() {
     () {
       WidgetsFlutterBinding.ensureInitialized();
       FlutterError.onError = (details) {
-        AppLogger.e('Flutter', details.exceptionAsString(), details.exception,
-            details.stack);
+        final error = _unwrap(details.exception);
+        AppLogger.e('Flutter', error.toString(), error, details.stack);
       };
-      runApp(const ProviderScope(child: App()));
+      runApp(const ProviderScope(retry: providerRetry, child: App()));
     },
-    (error, stack) => AppLogger.e('Uncaught', error.toString(), error, stack),
+    (error, stack) {
+      final cause = _unwrap(error);
+      AppLogger.e('Uncaught', cause.toString(), cause, stack);
+    },
   );
 }
+
+// Riverpod wraps the real error in a ProviderException when a widget calls
+// requireValue on a failed provider; log the cause, not the wrapper.
+Object _unwrap(Object error) =>
+    error is ProviderException ? _unwrap(error.exception) : error;
 ```
+
+- `ProviderException` import từ `package:flutter_riverpod/misc.dart`.
+- `retry: providerRetry` giới hạn việc Riverpod tự thử lại provider lỗi (xem
+  skill `riverpod-state`, mục Retry khi provider lỗi). Mỗi lần thử lại là một
+  request thật nên interceptor log mỗi lần một dòng; đó không phải log trùng.
 
 ## Luật 3 — Log tạm phải bị xoá trước khi commit
 
