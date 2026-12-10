@@ -1,0 +1,2 @@
+# Every lane takes its app identifier, team and credentials from lane options or
+# environment variables set by the Jenkinsfiles, so nothing is configured here.

@@ -1,0 +1,267 @@
+# Lanes used by the Jenkins jobs and by admins. Run from scripts/fastlane:
+#   bundle install && bundle exec fastlane <platform> <lane> [option:value ...]
+#
+# ios sync_signing        CI, through scripts/ios_signing.sh (which owns the keychain): read-only match from S3
+# ios renew_signing       admin, on their own Mac: create App IDs, capabilities, certificates, profiles; upload to S3
+# ios check_capabilities  admin: report missing App ID capabilities without changing anything
+# ios upload_testflight   CI, through scripts/upload_store.sh
+# android upload_play     CI, through scripts/upload_store.sh
+#
+# Signing lane options (or the matching env var):
+#   team_id                      SIGNING_TEAM_ID
+#   type                         SIGNING_MATCH_TYPE              appstore | adhoc
+#   app_identifier               SIGNING_MAIN_BUNDLE_ID
+#   profile_name                 SIGNING_MAIN_PROFILE
+#   notification_app_identifier  SIGNING_NOTIFICATION_BUNDLE_ID  (optional)
+#   notification_profile_name    SIGNING_NOTIFICATION_PROFILE    (optional)
+#   entitlements                 SIGNING_ENTITLEMENTS            renew_signing / check_capabilities only (optional),
+#                                                                default ios/Runner/Runner.entitlements; no file means
+#                                                                the App ID needs no capability
+#   devices_file                 SIGNING_DEVICES_FILE            renew_signing, adhoc only (optional): devices to
+#                                                                register first, in Apple's "Device ID / Device Name /
+#                                                                Device Platform" tab-separated format
+#
+# Storage: MATCH_PASSWORD, MATCH_S3_BUCKET, MATCH_S3_REGION, MATCH_S3_OBJECT_PREFIX (default "match/").
+# AWS credentials come from the AWS SDK default chain; Jenkins sets AWS_PROFILE from jenkins/app.groovy.
+
+require "plist"
+
+default_platform(:ios)
+
+# Entitlement in Runner.entitlements => App ID capability that must be enabled for it.
+CAPABILITY_FOR_ENTITLEMENT = {
+  "aps-environment" => "PUSH_NOTIFICATIONS",
+  "com.apple.developer.associated-domains" => "ASSOCIATED_DOMAINS",
+  "com.apple.developer.applesignin" => "APPLE_ID_AUTH",
+  "com.apple.developer.usernotifications.communication" => "USERNOTIFICATIONS_COMMUNICATION"
+}.freeze
+
+# com.apple.security.* are macOS sandbox keys; they never appear in an iOS provisioning profile.
+NO_CAPABILITY_ENTITLEMENT = /\A(com\.apple\.security\.|keychain-access-groups\z|get-task-allow\z)/
+
+# The notification service extension has no entitlements file; it only needs push.
+NOTIFICATION_EXTENSION_CAPABILITIES = ["PUSH_NOTIFICATIONS"].freeze
+
+CAPABILITY_SETTINGS = {
+  "APPLE_ID_AUTH" => [{ key: "APPLE_ID_AUTH_APP_CONSENT", options: [{ key: "PRIMARY_APP_CONSENT" }] }]
+}.freeze
+
+platform :ios do
+  desc "CI: install certificates and profiles from S3 without touching the Apple portal"
+  lane :sync_signing do |options|
+    run_match(options, readonly: true)
+  end
+
+  desc "Admin: enable missing App ID capabilities, then create or renew certificates/profiles and upload them to S3"
+  lane :renew_signing do |options|
+    api_key = connect_api(options)
+    ensure_adhoc_devices(options, api_key) if required_option(options, :type, "SIGNING_MATCH_TYPE") == "adhoc"
+    changed = ensure_capabilities(options, apply: true)
+    force_ids = options[:force].to_s == "true" ? signing_profiles(options).keys : changed
+    run_match(options, readonly: false, api_key: api_key, force_bundle_ids: force_ids)
+  end
+
+  desc "Admin: report App ID capabilities missing for ios/Runner/Runner.entitlements, without changing anything"
+  lane :check_capabilities do |options|
+    connect_api(options)
+    missing = ensure_capabilities(options, apply: false)
+    UI.user_error!("Missing capabilities on: #{missing.join(', ')}. Run renew_signing for this app/env.") unless missing.empty?
+    UI.success("All capabilities enabled")
+  end
+
+  desc "CI: upload a built IPA to TestFlight"
+  lane :upload_testflight do
+    ipa_path = required_option({}, :ipa, "UPLOAD_IPA_PATH")
+    UI.user_error!("IPA file not found: #{ipa_path}") unless File.exist?(ipa_path)
+
+    api_key = app_store_connect_api_key(
+      key_id: required_option({}, :key_id, "APP_STORE_CONNECT_KEY_ID"),
+      issuer_id: required_option({}, :issuer_id, "APP_STORE_CONNECT_ISSUER_ID"),
+      key_filepath: required_option({}, :key_filepath, "APP_STORE_CONNECT_KEY_FILEPATH")
+    )
+    upload_to_testflight(
+      ipa: ipa_path,
+      app_identifier: required_option({}, :app_identifier, "APP_IDENTIFIER"),
+      skip_waiting_for_build_processing: true,
+      api_key: api_key
+    )
+    UI.success("Uploaded to TestFlight")
+  end
+end
+
+platform :android do
+  desc "CI: upload a built AAB to Google Play as a draft release on TRACK (default internal)"
+  lane :upload_play do
+    aab_path = required_option({}, :aab, "UPLOAD_AAB_PATH")
+    UI.user_error!("AAB file not found: #{aab_path}") unless File.exist?(aab_path)
+
+    upload_to_play_store(
+      aab: aab_path,
+      package_name: required_option({}, :package_name, "PACKAGE_NAME"),
+      track: ENV["TRACK"] || "internal",
+      # Draft until someone rolls it out on the Play Console; also the only status Play
+      # accepts while the app has never been published.
+      release_status: "draft",
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      json_key: required_option({}, :json_key, "GOOGLE_PLAY_JSON_KEY_FILE")
+    )
+    UI.success("Uploaded to Google Play (#{ENV['TRACK'] || 'internal'})")
+  end
+end
+
+def required_option(options, key, env_name)
+  value = options[key] || ENV[env_name]
+  UI.user_error!("Missing #{key} (lane option) or #{env_name} (env var)") if value.to_s.strip.empty?
+  value.to_s.strip
+end
+
+# key_id / issuer_id / key_filepath must belong to an App Store Connect API key with the Admin role
+def connect_api(options)
+  api_key = app_store_connect_api_key(
+    key_id: required_option(options, :key_id, "APP_STORE_CONNECT_KEY_ID"),
+    issuer_id: required_option(options, :issuer_id, "APP_STORE_CONNECT_ISSUER_ID"),
+    key_filepath: required_option(options, :key_filepath, "APP_STORE_CONNECT_KEY_FILEPATH")
+  )
+  Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: api_key)
+  api_key
+end
+
+# Apple refuses to create an ad-hoc profile that lists no devices.
+def ensure_adhoc_devices(options, api_key)
+  devices_file = optional_option(options, :devices_file, "SIGNING_DEVICES_FILE")
+  unless devices_file.empty?
+    register_devices(devices_file: File.expand_path(devices_file, ENV["PWD"] || Dir.pwd), api_key: api_key)
+  end
+
+  count = Spaceship::ConnectAPI::Device.devices_for_platform(platform: "ios").count
+  UI.user_error!(
+    "Team #{required_option(options, :team_id, 'SIGNING_TEAM_ID')} has no enabled iOS devices, so an ad-hoc profile cannot be created. " \
+    "Register at least one device on the portal (Devices), or pass devices_file:<path>, then run again."
+  ) if count.zero?
+  UI.message("Ad-hoc profiles will include #{count} enabled iOS device(s)")
+end
+
+def signing_profiles(options)
+  main_id = required_option(options, :app_identifier, "SIGNING_MAIN_BUNDLE_ID")
+  profiles = { main_id => required_option(options, :profile_name, "SIGNING_MAIN_PROFILE") }
+  notification_id = (options[:notification_app_identifier] || ENV["SIGNING_NOTIFICATION_BUNDLE_ID"]).to_s.strip
+  unless notification_id.empty?
+    UI.user_error!("notification_app_identifier must differ from app_identifier (usually #{main_id}.notification)") if notification_id == main_id
+    profiles[notification_id] = required_option(options, :notification_profile_name, "SIGNING_NOTIFICATION_PROFILE")
+  end
+  profiles
+end
+
+def optional_option(options, key, env_name)
+  (options[key] || ENV[env_name]).to_s.strip
+end
+
+def entitlements_path(options)
+  path = optional_option(options, :entitlements, "SIGNING_ENTITLEMENTS")
+  # fastlane changes into the fastlane/ folder; resolve relative paths from where the command was typed.
+  return File.expand_path(path, ENV["PWD"] || Dir.pwd) unless path.empty?
+
+  repo_root = `git rev-parse --show-toplevel`.strip
+  File.join(repo_root, "ios", "Runner", "Runner.entitlements")
+end
+
+def main_app_capabilities(options)
+  path = entitlements_path(options)
+  unless File.exist?(path)
+    UI.important("No entitlements file at #{path}: the App ID gets no capability")
+    return []
+  end
+
+  Plist.parse_xml(path).keys.reject { |key| key.match?(NO_CAPABILITY_ENTITLEMENT) }.map do |key|
+    CAPABILITY_FOR_ENTITLEMENT[key] || UI.user_error!(
+      "#{File.basename(path)} has '#{key}', which is not mapped to an App ID capability. " \
+      "Enable it on the portal and add it to CAPABILITY_FOR_ENTITLEMENT in this Fastfile."
+    )
+  end.uniq
+end
+
+# Returns the bundle IDs whose App ID was (or, with apply: false, would be) changed.
+def ensure_capabilities(options, apply:)
+  team_id = required_option(options, :team_id, "SIGNING_TEAM_ID")
+  main_id = required_option(options, :app_identifier, "SIGNING_MAIN_BUNDLE_ID")
+  required = { main_id => main_app_capabilities(options) }
+  signing_profiles(options).keys.reject { |id| id == main_id }.each do |id|
+    required[id] = NOTIFICATION_EXTENSION_CAPABILITIES
+  end
+
+  required.filter_map do |bundle_id, capabilities|
+    app = Spaceship::ConnectAPI::BundleId.find(bundle_id)
+    if app.nil?
+      unless apply
+        UI.error("#{bundle_id}: App ID does not exist")
+        next bundle_id
+      end
+      app = Spaceship::ConnectAPI::BundleId.create(
+        name: bundle_id.tr(".", " "),
+        platform: Spaceship::ConnectAPI::BundleIdPlatform::IOS,
+        identifier: bundle_id
+      )
+      UI.success("#{bundle_id}: App ID created")
+    end
+    UI.important("#{bundle_id}: App ID prefix is #{app.seed_id}, team is #{team_id}") if app.seed_id && app.seed_id != team_id
+
+    enabled = app.get_capabilities
+    missing = capabilities.reject { |type| enabled.any? { |capability| capability.is_type?(type) } }
+    if missing.empty?
+      UI.message("#{bundle_id}: OK (#{capabilities.join(', ')})")
+      next nil
+    end
+
+    missing.each do |type|
+      if apply
+        app.create_capability(type, settings: CAPABILITY_SETTINGS.fetch(type, []))
+        UI.success("#{bundle_id}: enabled #{type}")
+      else
+        UI.error("#{bundle_id}: missing #{type}")
+      end
+    end
+    bundle_id
+  end
+end
+
+def run_match(options, readonly:, api_key: nil, force_bundle_ids: [])
+  team_id = required_option(options, :team_id, "SIGNING_TEAM_ID")
+  type = required_option(options, :type, "SIGNING_MATCH_TYPE")
+  UI.user_error!("type must be appstore or adhoc, got '#{type}'") unless %w[appstore adhoc].include?(type)
+
+  # match takes one profile_name per call, so each bundle ID gets its own call.
+  signing_profiles(options).each do |bundle_id, profile_name|
+    # A profile does not pick up capabilities enabled after it was created, so those are regenerated.
+    force = force_bundle_ids.include?(bundle_id)
+    UI.important("#{bundle_id}: regenerating profile '#{profile_name}'") if force
+    match({
+      type: type,
+      platform: "ios",
+      readonly: readonly,
+      app_identifier: bundle_id,
+      profile_name: profile_name,
+      team_id: team_id,
+      storage_mode: "s3",
+      s3_bucket: required_option(options, :s3_bucket, "MATCH_S3_BUCKET"),
+      s3_region: required_option(options, :s3_region, "MATCH_S3_REGION"),
+      s3_object_prefix: ENV["MATCH_S3_OBJECT_PREFIX"] || "match/",
+      keychain_name: ENV["SIGNING_KEYCHAIN_NAME"],
+      keychain_password: ENV["SIGNING_KEYCHAIN_PASSWORD"],
+      api_key: api_key,
+      force: force,
+      force_for_new_devices: !readonly && type == "adhoc",
+      generate_apple_certs: true,
+      skip_docs: true
+    }.compact)
+
+    installed_name = ENV["sigh_#{bundle_id}_#{type}_profile-name"]
+    next if installed_name == profile_name
+
+    UI.user_error!(
+      "Profile for #{bundle_id} in S3 is named '#{installed_name}', but the Xcode project expects '#{profile_name}'. " \
+      "An admin must run renew_signing with profile_name:#{profile_name} force:true."
+    )
+  end
+end

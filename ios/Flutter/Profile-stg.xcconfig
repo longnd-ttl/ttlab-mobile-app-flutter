@@ -1,0 +1,3 @@
+#include "Release.xcconfig"
+#include "flavors/stg.xcconfig"
+#include? "ci-signing.xcconfig"

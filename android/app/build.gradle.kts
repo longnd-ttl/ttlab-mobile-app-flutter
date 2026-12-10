@@ -1,7 +1,33 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// App identity: keep in sync with ios/Flutter/flavors/app.xcconfig and the bundle IDs in
+// jenkins/app.groovy.
+val baseApplicationId = "com.example.app"
+val baseAppName = "App"
+val flavorApplicationIds = mapOf(
+    "dev" to "$baseApplicationId.dev",
+    "stg" to "$baseApplicationId.stg",
+    "prod" to baseApplicationId,
+)
+val flavorAppNames = mapOf(
+    "dev" to "$baseAppName Dev",
+    "stg" to "$baseAppName Stg",
+    "prod" to baseAppName,
+)
+
+// android/key.<flavor>.properties is written by Jenkins (or by hand on a release machine)
+// and never committed. Without it the flavor falls back to the debug key, which Google
+// Play rejects, so Jenkins requires it for prod.
+fun keystoreProperties(flavor: String): Properties? {
+    val file = rootProject.file("key.$flavor.properties")
+    if (!file.exists()) return null
+    return Properties().apply { file.inputStream().use { load(it) } }
 }
 
 android {
@@ -9,31 +35,43 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    buildFeatures {
+        resValues = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.tllab.flutter"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+    signingConfigs {
+        flavorApplicationIds.keys.forEach { flavor ->
+            val props = keystoreProperties(flavor) ?: return@forEach
+            create(flavor) {
+                storeFile = file(props.getProperty("storeFile"))
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+            }
+        }
+    }
+
+    flavorDimensions += "env"
+    productFlavors {
+        flavorApplicationIds.forEach { (flavor, id) ->
+            create(flavor) {
+                dimension = "env"
+                applicationId = id
+                resValue("string", "app_name", flavorAppNames.getValue(flavor))
+                signingConfig = signingConfigs.findByName(flavor) ?: signingConfigs.getByName("debug")
+            }
         }
     }
 }

@@ -50,3 +50,20 @@ app.*.map.json
 
 # Claude Code — settings cá nhân, không commit
 .claude/settings.local.json
+
+# Build environment: written by Jenkins from credentials or created by hand, never committed
+.env.*
+!.env.example
+/release/
+/.jenkins/
+.jenkins_failure_log.txt
+ExportOptions.plist
+/ios/Flutter/ci-signing*.xcconfig
+/android/key.*.properties
+*.jks
+*.keystore
+*.p8
+firebase-account-service-*.json
+play-store-*.json
+/scripts/fastlane/fastlane/report.xml
+/scripts/fastlane/fastlane/README.md

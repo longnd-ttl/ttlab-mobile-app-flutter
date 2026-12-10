@@ -380,7 +380,9 @@ Quy tắc không kiểm tra tự động được (comment vô ích, chuỗi hi�
 `FEATURE.md`) vẫn bắt buộc: skill `team-review` soát và báo, người review chốt
 ở pull request.
 
-Không dùng `git commit --no-verify` để lách hook. Dự án không có CI, nên hook
+Không dùng `git commit --no-verify` để lách hook. Dự án không có CI chạy
+analyze / test (Jenkins chỉ build và phát hành app, xem `Jenkinsfile.android`,
+`Jenkinsfile.ios` và `jenkins/app.groovy`), nên hook
 và `team-review` là hai lớp chặn duy nhất trước khi code tới tay người review.
 
 ## Lệnh thường dùng
@@ -388,7 +390,7 @@ và `team-review` là hai lớp chặn duy nhất trước khi code tới tay ng
 ```bash
 git config core.hooksPath tool/git-hooks   # chạy một lần sau khi clone
 flutter pub get
-flutter run --dart-define=APP_ENV=dev --dart-define=API_BASE_URL=<url>   # APP_ENV: dev | stg | prod
+flutter run --flavor dev --dart-define-from-file=.env.dev   # flavor: dev | stg | prod, file từ .env.example
 dart run build_runner build --delete-conflicting-outputs   # sau khi sửa provider/model
 dart format .
 flutter analyze

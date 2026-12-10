@@ -31,4 +31,5 @@ dev_dependencies:
   shared_preferences_platform_interface: ^2.4.1
 
 flutter:
+  default-flavor: dev
   uses-material-design: true

@@ -13,9 +13,7 @@
     gọi), mở bằng cách bấm vào nút nổi.
   - Popup `LogViewerDialog` nhập địa chỉ Log Viewer, mở khi chạm tới lần thứ 15.
 - **Trạng thái:** đang phát triển.
-- **Spec gốc:** không có spec BA. Yêu cầu trực tiếp từ longnd-ttlab, định dạng
-  log giữ nguyên như dự án `prj-we-livesystem-user-performer-mobile-app`; nút
-  nổi và màn xem log tham khảo dự án `prj-upr-logistic-mobile-app-2`.
+- **Spec gốc:** không có spec BA. Yêu cầu trực tiếp từ longnd-ttlab.
 - **Test case QC:** chưa có.
 
 ## Luồng chức năng
@@ -155,7 +153,7 @@ hiện / ẩn của nút nổi. Feature không gọi API nào nên không có l�
 
 | Mã | Chưa rõ | Giả định đang dùng | Hỏi ai |
 |---|---|---|---|
-| A1 | Log Viewer nhận log ở path nào | `POST` đúng địa chỉ dev nhập (thường là gốc `/`), như dự án tham khảo | longnd-ttlab |
+| A1 | Log Viewer nhận log ở path nào | `POST` đúng địa chỉ dev nhập (thường là gốc `/`) | longnd-ttlab |
 | A2 | App chưa có splash screen | Nút nổi bọc trong `MaterialApp.builder`, hiện trên mọi màn hình; khi có splash thì ẩn nút trong lúc splash hiện | longnd-ttlab |
 | A3 | App chưa có background service | Chỉ ghi API trên isolate chính; khi thêm background service thì chuyển log từ isolate nền về bằng `service.invoke`, đánh dấu `[BG]` | longnd-ttlab |
 | A4 | Lần đầu cài app, nút nổi hiện hay ẩn | Ẩn ở cả dev và stg, chạm 10 lần mới hiện | longnd-ttlab |

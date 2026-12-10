@@ -20,16 +20,23 @@ câu hỏi của AI agent, review kết quả và tự commit.
    flutter pub get
    ```
 
-   Chạy app luôn kèm môi trường:
+   Chạy app luôn kèm flavor và file môi trường (copy từ `.env.example`, không
+   commit):
 
    ```bash
-   flutter run --dart-define=APP_ENV=dev --dart-define=API_BASE_URL=<url>
+   cp .env.example .env.dev   # sửa API_BASE_URL
+   flutter run --flavor dev --dart-define-from-file=.env.dev
    ```
 
-   `APP_ENV` nhận `dev`, `stg` hoặc `prod`. Thiếu hoặc sai giá trị thì app coi là
+   Flavor (`dev`, `stg`, `prod`) quyết định bundle ID và tên app; `APP_ENV` trong
+   file môi trường phải trùng flavor. Thiếu hoặc sai `APP_ENV` thì app coi là
    `prod`: các công cụ dev như Log Viewer sẽ không xuất hiện. Thiếu hoặc sai
    `API_BASE_URL` (phải là URL `http` / `https` đầy đủ) thì app dừng ngay lúc
-   khởi động và log lỗi chỉ ra cờ `--dart-define` còn thiếu.
+   khởi động và log lỗi chỉ ra giá trị còn thiếu.
+
+   Build release và phát hành đi qua Jenkins (`Jenkinsfile.android`,
+   `Jenkinsfile.ios`). Mọi giá trị riêng của app nằm trong `jenkins/app.groovy`,
+   `ios/Flutter/flavors/app.xcconfig` và `android/app/build.gradle.kts`.
 
 3. Mở công cụ AI agent bạn dùng và kiểm tra đã thấy các skill `feature`,
    `fixbug`, `team-review`:
@@ -152,7 +159,7 @@ sửa sau, đo lại**. Không sửa theo cảm giác.
    hoặc iPhone đời cũ:
 
    ```bash
-   flutter run --profile
+   flutter run --profile --flavor dev --dart-define-from-file=.env.dev
    ```
 
    Không đánh giá hiệu năng ở debug mode hay trên simulator: debug mode chậm hơn
@@ -203,7 +210,7 @@ thực sự chậm.
 
 ```bash
 flutter pub get
-flutter run --dart-define=APP_ENV=dev --dart-define=API_BASE_URL=<url>   # APP_ENV: dev | stg | prod
+flutter run --flavor dev --dart-define-from-file=.env.dev   # flavor: dev | stg | prod
 dart run build_runner build --delete-conflicting-outputs   # sau khi sửa provider/model
 dart format .
 flutter analyze

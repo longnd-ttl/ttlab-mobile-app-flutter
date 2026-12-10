@@ -1,0 +1,257 @@
+/**
+ * Android build of this app for one environment (dev, stg or prod).
+ *
+ * One Jenkins pipeline job per environment points at this file (e.g. <appId>_dev_android).
+ * In the job UI, add one Choice Parameter with a single value:
+ *   APP_ENVIRONMENT - dev | stg | prod
+ * It is re-declared below with that same single value, because a Jenkinsfile
+ * parameters {} block replaces every parameter defined in the job UI.
+ *
+ * Every value comes from jenkins/app.groovy, which also lists the credentials.
+ * Credentials are bound only in the stage that needs them, so a DISTRIBUTE=none run
+ * without a release keystore needs only the env file.
+ */
+
+def PLATFORM = 'android'
+
+def app = evaluate(readTrusted('jenkins/app.groovy'))
+def ENV_NAME = (params.APP_ENVIRONMENT ?: '').toString().trim()
+def CFG = app.config(ENV_NAME)
+if (CFG == null) {
+    error "APP_ENVIRONMENT='${ENV_NAME}' is not set or not enabled. Add a Choice Parameter APP_ENVIRONMENT in the job config with one of: ${app.environments().join(', ')} (environments in jenkins/app.groovy)"
+}
+def DISTRIBUTE_CHOICES = CFG.isProd ? ['store', 'firebase', 'both', 'none'] : ['firebase', 'store', 'both', 'none']
+
+// A job's first run has no parameter values yet: build only, never upload by surprise.
+def DISTRIBUTE = (params.DISTRIBUTE ?: 'none').toString()
+
+def buildNumbers = evaluate(readTrusted('jenkins/build_number.groovy'))
+def agents = evaluate(readTrusted('jenkins/agents.groovy'))
+def gitCheckout = evaluate(readTrusted('jenkins/checkout.groovy'))
+def notify = evaluate(readTrusted('jenkins/notify.groovy'))
+
+pipeline {
+    agent {
+        node {
+            label "${params.AGENT ?: agents.defaultAgent()}"
+        }
+    }
+
+    parameters {
+        choice(
+            name: 'APP_ENVIRONMENT',
+            choices: [ENV_NAME],
+            description: 'Build environment for this job. Change it in the job config, not per build.'
+        )
+        choice(
+            name: 'AGENT',
+            choices: agents.list().join('\n'),
+            description: 'Jenkins agent (node name) to run this pipeline.'
+        )
+        string(
+            name: 'VERSION_NAME',
+            defaultValue: '',
+            description: 'Version name (e.g. 1.0.0). Empty = last stored APP_VN_* for this env, else the version in pubspec.yaml. Stored after a successful build.'
+        )
+        string(
+            name: 'BUILD_NUMBER_PARAM',
+            defaultValue: '',
+            description: 'Build number. Empty = last stored APP_BN_* for this env + 1 (shared across agents).'
+        )
+        choice(
+            name: 'DISTRIBUTE',
+            choices: DISTRIBUTE_CHOICES,
+            description: 'After build: firebase (App Distribution, APK), store (Google Play internal track, AAB), both, or none'
+        )
+        choice(
+            name: 'ANDROID_ARTIFACT',
+            choices: ['auto', 'apk', 'aab', 'both'],
+            description: 'auto = what DISTRIBUTE needs (APK for firebase, AAB for store); apk / aab / both also build that artifact'
+        )
+    }
+
+    environment {
+        LANG = 'en_US.UTF-8'
+    }
+
+    options {
+        skipDefaultCheckout()
+        buildDiscarder(logRotator(numToKeepStr: '30'))
+        timeout(time: 90, unit: 'MINUTES')
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('Validate config') {
+            steps {
+                script {
+                    echo "[Validate config] ${CFG.appId} ${ENV_NAME} ${PLATFORM}, DISTRIBUTE=${DISTRIBUTE}, applicationId ${CFG.androidApplicationId}"
+                    echo "[Validate config] Release keystore: ${CFG.androidReleaseKeystore ? CFG.androidKeystoreCredentialId : 'no (debug key)'}"
+                    def missing = app.missingValues(CFG, PLATFORM, DISTRIBUTE)
+                    if (missing) {
+                        error "Fill in jenkins/app.groovy for ${ENV_NAME} before this run: ${missing.join(', ')}"
+                    }
+                    if (DISTRIBUTE in ['store', 'both'] && !CFG.androidReleaseKeystore) {
+                        error "Google Play rejects the debug key: set androidReleaseKeystore.${ENV_NAME} = true in jenkins/app.groovy and add the ANDROID_KEYSTORE_* credentials."
+                    }
+                }
+            }
+        }
+
+        stage('Checkout') {
+            steps {
+                script {
+                    env.BRANCH_NAME = gitCheckout.run(this, CFG.seedRepoPath)
+                }
+            }
+        }
+
+        stage('Resolve version') {
+            steps {
+                script {
+                    def versionName = params.VERSION_NAME?.trim() ?: buildNumbers.peekVersion(CFG.appId, ENV_NAME, PLATFORM) ?: buildNumbers.versionFromPubspec(readFile('pubspec.yaml'))
+                    if (!versionName) {
+                        error 'No version: set VERSION_NAME, or a version: X.Y.Z line in pubspec.yaml.'
+                    }
+                    def buildNum = params.BUILD_NUMBER_PARAM?.trim() ?: buildNumbers.next(CFG.appId, ENV_NAME, PLATFORM)
+                    env.RESOLVED_VERSION_NAME = versionName
+                    env.RESOLVED_BUILD_NUMBER = buildNum
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} ${ENV_NAME} ${PLATFORM} ${versionName}+${buildNum}"
+                    echo "[Resolve version] ${versionName} (${buildNum})"
+                }
+            }
+        }
+
+        stage('Prepare env file') {
+            steps {
+                withCredentials([file(credentialsId: CFG.envFileCredentialId, variable: 'ENV_APP')]) {
+                    sh """
+                        rm -f .env.dev .env.stg .env.prod
+                        install -m 600 "\$ENV_APP" .env.${ENV_NAME}
+                        echo "[Prepare env file] .env.${ENV_NAME} written from ${CFG.envFileCredentialId}"
+                    """
+                }
+            }
+        }
+
+        stage('Prepare keystore') {
+            when {
+                expression { return CFG.androidReleaseKeystore }
+            }
+            steps {
+                withCredentials([
+                    file(credentialsId: CFG.androidKeystoreCredentialId, variable: 'KEYSTORE_FILE'),
+                    usernamePassword(credentialsId: CFG.androidKeystorePasswordCredentialId, usernameVariable: 'KEYSTORE_ALIAS', passwordVariable: 'KEYSTORE_PASSWORD'),
+                ]) {
+                    sh """
+                        set +x
+                        install -m 600 "\$KEYSTORE_FILE" "\$WORKSPACE/android/app/release-${ENV_NAME}.jks"
+                        umask 077
+                        printf 'storeFile=%s\\nstorePassword=%s\\nkeyAlias=%s\\nkeyPassword=%s\\n' \\
+                            "\$WORKSPACE/android/app/release-${ENV_NAME}.jks" "\$KEYSTORE_PASSWORD" "\$KEYSTORE_ALIAS" "\$KEYSTORE_PASSWORD" \\
+                            > android/key.${ENV_NAME}.properties
+                        echo "[Prepare keystore] android/key.${ENV_NAME}.properties written from ${CFG.androidKeystoreCredentialId}"
+                    """
+                }
+            }
+        }
+
+        stage('Build runner') {
+            steps {
+                sh 'bash scripts/build_runner.sh'
+            }
+        }
+
+        stage('Build') {
+            steps {
+                script {
+                    def artifact = resolveAndroidArtifact(params.ANDROID_ARTIFACT ?: 'auto', DISTRIBUTE)
+                    def buildArgs = [
+                        PLATFORM, ENV_NAME, env.RESOLVED_BUILD_NUMBER, env.RESOLVED_VERSION_NAME,
+                        '--app-name', CFG.appId,
+                        '--artifact', artifact,
+                    ]
+                    echo "[Build] scripts/build_flutter.sh ${buildArgs.join(' ')}"
+                    sh "bash scripts/build_flutter.sh ${buildArgs.join(' ')}"
+                    buildNumbers.save(CFG.appId, ENV_NAME, PLATFORM, env.RESOLVED_BUILD_NUMBER)
+                    buildNumbers.saveVersion(CFG.appId, ENV_NAME, PLATFORM, env.RESOLVED_VERSION_NAME)
+                    echo "[Build] Stored APP_BN_* = ${env.RESOLVED_BUILD_NUMBER}, APP_VN_* = ${env.RESOLVED_VERSION_NAME}"
+                }
+            }
+        }
+
+        stage('Create tag') {
+            when {
+                expression { return CFG.isProd }
+            }
+            steps {
+                script {
+                    def tagName = "${CFG.tagSlug}_${PLATFORM}_release_${env.RESOLVED_VERSION_NAME}"
+                    echo "[Create tag] ${tagName}"
+                    withCredentials([sshUserPrivateKey(credentialsId: CFG.gitSshCredentialId, keyFileVariable: 'GIT_SSH_KEY')]) {
+                        sh """
+                            export GIT_SSH_COMMAND='ssh -i "\$GIT_SSH_KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new'
+                            git fetch origin --tags --force
+                            if git ls-remote --tags origin | grep -q "refs/tags/${tagName}\$"; then
+                                git push origin --delete "${tagName}" || true
+                            fi
+                            git tag -d "${tagName}" 2>/dev/null || true
+                            git tag "${tagName}"
+                            git push origin "${tagName}"
+                        """
+                    }
+                }
+            }
+        }
+
+        stage('Distribution') {
+            when {
+                expression { return DISTRIBUTE != 'none' }
+            }
+            steps {
+                script {
+                    def version = env.RESOLVED_VERSION_NAME
+                    def buildNum = env.RESOLVED_BUILD_NUMBER
+                    if (DISTRIBUTE in ['firebase', 'both']) {
+                        withCredentials([file(credentialsId: CFG.firebaseCredentialId, variable: 'GOOGLE_APPLICATION_CREDENTIALS')]) {
+                            sh "bash scripts/distribute_firebase.sh android ${ENV_NAME} ${version} ${buildNum} --app-name ${CFG.appId} --firebase-app-id ${CFG.firebaseAndroidAppId} --groups ${CFG.firebaseAndroidGroups} --branch \"\$BRANCH_NAME\""
+                        }
+                    }
+                    if (DISTRIBUTE in ['store', 'both']) {
+                        withCredentials([file(credentialsId: CFG.googlePlayCredentialId, variable: 'GOOGLE_PLAY_JSON_KEY_FILE')]) {
+                            sh "bash scripts/upload_store.sh android ${ENV_NAME} ${version} ${buildNum} --app-name ${CFG.appId} --app-id ${CFG.androidApplicationId} --track internal"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        cleanup {
+            sh 'rm -f .env.dev .env.stg .env.prod android/key.*.properties android/app/release-*.jks .jenkins_failure_log.txt || true'
+            sh 'find release \\( -name "*.apk" -o -name "*.aab" \\) -type f -delete 2>/dev/null || true'
+        }
+        success {
+            script {
+                // Nothing else keeps the artifact once cleanup deletes it from the workspace.
+                if (DISTRIBUTE == 'none') {
+                    archiveArtifacts artifacts: 'release/**/*.apk, release/**/*.aab', allowEmptyArchive: true
+                }
+                notify.send(this, CFG, PLATFORM, 'SUCCESS', 'Jenkins build completed successfully.')
+            }
+        }
+        failure {
+            script { notify.send(this, CFG, PLATFORM, 'FAILED', 'Jenkins build failed.', notify.captureFailureLog(this)) }
+        }
+    }
+}
+
+def resolveAndroidArtifact(String requested, String distribute) {
+    def needApk = requested in ['apk', 'both'] || distribute in ['firebase', 'both']
+    def needAab = requested in ['aab', 'both'] || distribute in ['store', 'both']
+    if (needApk && needAab) return 'both'
+    if (needAab) return 'aab'
+    return 'apk'
+}

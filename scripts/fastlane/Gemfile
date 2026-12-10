@@ -1,0 +1,4 @@
+source "https://rubygems.org"
+
+# 2.226+ installs profiles where Xcode 16 reads them and supports match profile_name.
+gem "fastlane", ">= 2.226.0"

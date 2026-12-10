@@ -1,0 +1,6 @@
+// App identity shared by every flavor. A new app sets these here, the same values in
+// android/app/build.gradle.kts, and the bundle IDs and team IDs in jenkins/app.groovy.
+// DEVELOPMENT_TEAM may stay empty for the simulator; a device run needs the team ID.
+APP_BUNDLE_ID_BASE = com.example.app
+APP_NAME = App
+DEVELOPMENT_TEAM =
