@@ -199,6 +199,17 @@ ref.listen<AsyncValue<CartModel>>(cartControllerProvider, (prev, next) {
 });
 ```
 
+Điều hướng sau khi action thành công cũng làm bằng `ref.listen` trong widget,
+controller không biết tới router:
+
+```dart
+ref.listen(createOrderControllerProvider, (prev, next) {
+  if (prev?.isLoading == true && next.hasValue && !next.isLoading) {
+    OrderDetailRoute(orderId: next.requireValue.id).go(context);
+  }
+});
+```
+
 ## Tối ưu rebuild
 
 Widget chỉ cần một phần của state thì watch đúng phần đó bằng `select`.

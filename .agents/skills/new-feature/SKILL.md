@@ -186,8 +186,49 @@ feature.
 
 ## Bước 5 — Đăng ký route
 
-Thêm route vào `core/router`. Không push màn hình bằng `MaterialPageRoute` rải
-rác trong code.
+Router dùng `go_router` + `go_router_builder` (route có kiểu). Mọi route khai
+báo trong `lib/core/router/app_routes.dart`; luồng và guard đăng nhập xem
+`lib/core/router/FEATURE.md`. Cấm `Navigator.push(MaterialPageRoute(...))` và
+`context.go('/chuoi/viet/tay')` rải rác trong code.
+
+```dart
+@TypedGoRoute<OrderDetailRoute>(path: '/orders/:orderId')
+class OrderDetailRoute extends GoRouteData with $OrderDetailRoute {
+  const OrderDetailRoute({required this.orderId, this.tab});
+
+  final String orderId;
+  final String? tab;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      OrderDetailPage(orderId: orderId, tab: tab);
+}
+```
+
+- Field có trong path (`:orderId`) là tham số đường dẫn, field còn lại là query.
+  **Chỉ truyền id và giá trị đơn giản**, không truyền object: object không đi
+  được qua deep link và mất khi app bị hệ điều hành dừng rồi khôi phục. Page
+  nhận id rồi để controller tự tải dữ liệu.
+- Route con (chi tiết nằm trong danh sách) khai báo trong `routes:` của route
+  cha, để nút back và deep link dựng đúng stack.
+- Route vào được khi chưa đăng nhập phải thêm path vào `publicPaths` trong
+  `lib/core/router/route_redirect.dart`.
+- Thêm hoặc sửa route xong chạy `build_runner`.
+
+Điều hướng chỉ làm trong widget, không làm trong controller:
+
+| Cần | Dùng |
+|---|---|
+| Đổi luồng, thay cả stack (sau khi đăng nhập, chọn tab) | `const HomeRoute().go(context)` |
+| Mở chồng lên màn hiện tại, có nút back | `OrderDetailRoute(orderId: id).push(context)` |
+| Mở màn khác và chờ kết quả trả về | `final ok = await EditRoute(id: id).push<bool>(context);` rồi trả về bằng `context.pop(true)` |
+| Dialog, bottom sheet | `showDialog` / `showModalBottomSheet` như bình thường, không qua router |
+
+Điều hướng sau khi một action của controller xong thì widget `ref.listen`
+state của controller rồi mới gọi route (skill `riverpod-state`, mục Lắng nghe
+state trong widget). Đăng nhập, đăng xuất, session hết hạn **không** tự điều
+hướng: gọi `AuthStatusController.markSignedIn()` / `markSignedOut()`, guard của
+router tự chuyển màn.
 
 ## Bước 6 — Trước khi báo xong
 

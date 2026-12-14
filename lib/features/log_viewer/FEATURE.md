@@ -145,6 +145,10 @@ hiện / ẩn của nút nổi. Feature không gọi API nào nên không có l�
   (longnd-ttlab chọn)
 - **Màn log hiện nguyên header, body** (R9, R15), kể cả token và mật khẩu: chỉ
   xem trên chính máy đang chạy bản dev, stg.
+- **Màn log mở bằng `navigator.push(MaterialPageRoute(...))`**, không đi qua
+  `core/router`: nút nổi nằm trong `MaterialApp.builder`, phía trên navigator,
+  nên đẩy màn qua `rootNavigatorKey`; màn log không cần deep link và không có
+  ở prod. (longnd-ttlab chọn, giả định A4 của `core/router`)
 - **Log có token và dữ liệu cá nhân** (R9): chỉ gửi tới máy do dev tự nhập địa
   chỉ, qua mạng LAN, và chỉ ở bản dev, stg (R8). Bản prod phải build với
   `--dart-define=APP_ENV=prod` (hoặc không truyền `APP_ENV`).
