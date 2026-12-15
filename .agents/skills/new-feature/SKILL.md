@@ -139,6 +139,12 @@ class ProductListPage extends ConsumerWidget {
 }
 ```
 
+### Màu trong page và widget
+
+Mọi màu lấy qua `context.colors.<vai trò>`, không viết `Color(...)`,
+`Colors.xxx` (trừ `Colors.transparent`) hay `.withOpacity(...)`. Design có màu
+chưa có vai trò thì thêm vai trò vào `AppColors` theo skill `ui-theme`.
+
 ### Hiệu năng của page và widget
 
 Bắt buộc với mọi page và widget:

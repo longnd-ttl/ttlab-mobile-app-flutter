@@ -24,10 +24,11 @@ khi viết dòng code đầu tiên**, không viết theo trí nhớ.
 
 | Việc đang làm | Skill phải đọc |
 |---|---|
-| Tạo feature / màn hình mới | `new-feature` (kéo theo cả 5 skill dưới) |
+| Tạo feature / màn hình mới | `new-feature` (kéo theo cả 6 skill dưới) |
 | Làm chức năng từ spec của BA, đối chiếu test case QC | `test-first` |
 | Thêm hoặc sửa API, viết model từ JSON | `api-integration` |
 | Viết hoặc sửa provider, controller, state | `riverpod-state` |
+| Viết hoặc sửa widget, page, dùng hay thêm màu | `ui-theme` |
 | Viết `try/catch`, log, xử lý lỗi | `logging` |
 | Viết hoặc sửa test | `unit-testing` |
 | Sửa code làm đổi hành vi của feature | `feature-doc` |
@@ -61,7 +62,7 @@ không.
 /feature màn hình lịch sử đơn hàng, lọc theo tháng, có phân trang
 ```
 
-1. AI agent đọc `AGENTS.md` và 8 skill, rút từ spec của BA ra quy tắc `R<n>`,
+1. AI agent đọc `AGENTS.md` và 9 skill, rút từ spec của BA ra quy tắc `R<n>`,
    điểm chưa rõ `A<n>` kèm giả định, danh sách tên test, và **hỏi lại** phần
    còn thiếu: API nào, trạng thái rỗng hiển thị gì, lỗi mạng xử lý ra sao.
 2. Bạn duyệt danh sách và trả lời, điểm chưa rõ thì hỏi BA. Chưa duyệt thì chưa
@@ -113,7 +114,7 @@ lib/
 │   ├── config/          # env, app constants
 │   ├── network/         # dio client, interceptor, ApiException
 │   ├── router/          # khai báo route
-│   ├── theme/           # AppColors, AppTextStyles, AppSpacing
+│   ├── theme/           # AppPalette, AppColors, AppTheme
 │   ├── utils/           # helper, extension
 │   └── widgets/         # widget dùng chung toàn app
 └── features/
@@ -149,8 +150,15 @@ import ngược lại, không import chéo giữa các feature (dùng `core/` ch
   nghiệp vụ, không dùng Provider/Bloc/GetX.
 - Mọi lỗi mạng ném `ApiException` từ lớp `data`; controller bắt bằng
   `AsyncValue.guard`, không để exception lọt lên UI dạng raw.
-- Màu, text style, spacing lấy từ `core/theme`. Cấm `Color(0xFF...)` hay
-  `TextStyle(...)` rải rác trong widget.
+- Màu, text style, spacing lấy từ `core/theme`. Cấm `TextStyle(...)` rải rác
+  trong widget.
+- **Màu chỉ khai báo trong `lib/core/theme/`**: giá trị gốc ở `AppPalette`,
+  widget lấy màu theo vai trò qua `context.colors` (`AppColors`). Ngoài
+  `core/theme` cấm `Color(...)`, `Color.xxx(...)`, `Colors.xxx` (trừ
+  `Colors.transparent`), `CupertinoColors.xxx`, import `app_palette.dart`,
+  `.colorScheme`, và pha độ mờ bằng `.withOpacity` / `.withValues` /
+  `.withAlpha`. Design có màu mới thì thêm vai trò vào `AppColors`. Chi tiết:
+  skill `ui-theme`.
 - Cấm hardcode chuỗi hiển thị — dùng localization.
 - Đặt tên: file `snake_case.dart`, class `PascalCase`, model kết thúc bằng
   `Model`, controller bằng `Controller`, repository bằng `Repository`.
@@ -371,7 +379,9 @@ Cursor và code viết tay.
 `dart run tool/check_rules.dart` kiểm tra: `print` / `debugPrint`, `AppLogger.d` không có
 `// log-keep:`, `enabledTags` khác rỗng, `try/catch` trong `data/` và
 `repository/`, `handler.resolve` trong interceptor, import ngược chiều hoặc chéo
-feature, `Color(0x...)` / `TextStyle(` ngoài `core/theme`, `TODO` thiếu người
+feature, màu khai báo ngoài `core/theme` (`Color(`, `Colors.`,
+`CupertinoColors.`, import `app_palette.dart`, `.colorScheme`, `.withOpacity`
+/ `.withValues` / `.withAlpha`), `TextStyle(` ngoài `core/theme`, `TODO` thiếu người
 nhận hoặc ticket, comment tiếng Việt / tiếng Nhật ngoài chuỗi trích dẫn, và
 `FIXME`.
 
@@ -408,10 +418,12 @@ flutter test
    `dart run tool/check_rules.dart` chạy sạch.
 5. Không để lại comment rác (xem mục "Quy tắc viết comment").
 6. Nếu có đổi hành vi: đã cập nhật `FEATURE.md` của feature bị ảnh hưởng.
-7. Không còn `print()` / `debugPrint()`, `AppLogger.enabledTags` đang rỗng,
+7. Không có màu nào khai báo ngoài `lib/core/theme/`; widget lấy màu qua
+   `context.colors` (skill `ui-theme`).
+8. Không còn `print()` / `debugPrint()`, `AppLogger.enabledTags` đang rỗng,
    không có `catch` nào chỉ log rồi đi tiếp.
-8. Đã đọc lại diff một lượt **chỉ để tìm log sót**: xoá hết `AppLogger.d` tạm và
+9. Đã đọc lại diff một lượt **chỉ để tìm log sót**: xoá hết `AppLogger.d` tạm và
    mọi log vô ích (xem checklist trong skill `logging`).
-9. Đã đề xuất commit message theo skill `commit-message`: tiếng Anh, một
+10. Đã đề xuất commit message theo skill `commit-message`: tiếng Anh, một
    dòng, tối đa 3 ý, viết hoa chữ cái đầu, không có attribution line. Không tự
    chạy `git commit`.

@@ -68,6 +68,7 @@ Bạn lướt qua một lượt, rồi mở lại đúng skill đó khi review t
 | `new-feature` | Cấu trúc một feature mới |
 | `api-integration` | File `*_api.dart`, model `*_model.dart` |
 | `riverpod-state` | Controller, provider, state |
+| `ui-theme` | Màu trong widget, page; thêm màu vào `lib/core/theme/` |
 | `logging` | `try/catch`, `AppLogger`, xử lý lỗi |
 | `unit-testing` | File trong `test/` |
 

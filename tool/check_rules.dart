@@ -128,14 +128,29 @@ List<Violation> checkFile(String path, String source, String packageName) {
     }
 
     if (inLib && !isTheme && _hardcodedStyle.hasMatch(code)) {
-      add(
-        l,
-        'theme',
-        'Color(0x...) / TextStyle(...) outside core/theme, use AppColors / AppTextStyles.',
-      );
+      add(l, 'theme', 'TextStyle(...) outside core/theme, use AppTextStyles.');
     }
 
     final importTarget = _importTarget(l.raw);
+
+    if (inLib && !isTheme) {
+      final colorProblem = _colorChecks
+          .where((check) => check.$1.hasMatch(code))
+          .map((check) => check.$2)
+          .followedBy([
+            if (importTarget != null &&
+                importTarget.endsWith('app_palette.dart'))
+              'importing app_palette.dart',
+          ])
+          .firstOrNull;
+      if (colorProblem != null) {
+        add(
+          l,
+          'color',
+          '$colorProblem outside core/theme; use a role from context.colors, and add a new role to AppColors when the design needs one.',
+        );
+      }
+    }
     if (importTarget != null) {
       final problem = checkImport(path, importTarget, packageName);
       if (problem != null) add(l, 'import', problem);
@@ -404,7 +419,20 @@ final _resolveCall = RegExp(r'\bhandler\s*\.\s*resolve\s*\(');
 final _legacyStateManagement = RegExp(
   r'(^|[^\w$])(StateNotifierProvider|ChangeNotifierProvider|StateProvider|StateNotifier)\b',
 );
-final _hardcodedStyle = RegExp(r'(^|[^\w$])(Color\s*\(\s*0x|TextStyle\s*\()');
+final _hardcodedStyle = RegExp(r'(^|[^\w$])TextStyle\s*\(');
+final _colorChecks = <(RegExp, String)>[
+  (
+    RegExp(r'(^|[^\w$])Color\s*(\.\s*\w+\s*)?\('),
+    'Color(...) / Color.xxx(...)',
+  ),
+  (RegExp(r'(^|[^\w$])Colors\s*\.\s*(?!transparent\b)\w'), 'Colors.xxx'),
+  (RegExp(r'(^|[^\w$])CupertinoColors\s*\.'), 'CupertinoColors.xxx'),
+  (
+    RegExp(r'\.\s*(withOpacity|withValues|withAlpha)\s*\('),
+    '.withOpacity / .withValues / .withAlpha',
+  ),
+  (RegExp(r'\.\s*colorScheme\b'), '.colorScheme'),
+];
 final _importDirective = RegExp(
   r'''^\s*(import|export)\s+(?:'([^']+)'|"([^"]+)")''',
 );

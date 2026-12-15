@@ -44,7 +44,8 @@ Ngoài ra nhiều quy tắc giả định đúng dự án này:
 - quy tắc `state` cấm Bloc / Provider / GetX, nên sẽ báo lỗi toàn bộ codebase
   dùng các thư viện đó;
 - quy tắc `import` giả định ba tầng `data` / `repository` / `presentation`;
-- quy tắc `theme` giả định `core/theme`;
+- quy tắc `theme` và `color` giả định `core/theme` có `AppPalette` /
+  `AppColors` (skill `ui-theme`); dự án cũ chưa có thì mọi `Colors.xxx` đều bị báo;
 - quy tắc `temp-log` giả định `AppLogger`.
 
 Cần làm trước khi bật hook:

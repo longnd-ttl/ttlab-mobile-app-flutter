@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/network/log_viewer/api_log_entry.dart';
+import '../../../../core/theme/app_colors.dart';
 
 class ApiLogStatusBadge extends StatelessWidget {
   const ApiLogStatusBadge({super.key, required this.entry});
@@ -9,9 +10,9 @@ class ApiLogStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final background = entry.isError ? colors.error : colors.primary;
-    final foreground = entry.isError ? colors.onError : colors.onPrimary;
+    final colors = context.colors;
+    final background = entry.isError ? colors.danger : colors.primary;
+    final foreground = entry.isError ? colors.onDanger : colors.onPrimary;
     return Container(
       width: 52,
       padding: const EdgeInsets.symmetric(vertical: 4),

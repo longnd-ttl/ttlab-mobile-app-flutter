@@ -17,7 +17,7 @@ test viết sau khi đã sửa thì không chứng minh được nó bắt đún
 2. Đọc `AGENTS.md`, `.agents/skills/test-first/SKILL.md`,
    `.agents/skills/logging/SKILL.md`, `.agents/skills/unit-testing/SKILL.md`,
    và skill ứng với lớp phải sửa (`api-integration`, `riverpod-state`,
-   `feature-doc`) trong `.agents/skills/`.
+   `ui-theme`, `feature-doc`) trong `.agents/skills/`.
 3. Đối chiếu bug với `FEATURE.md` và xếp vào đúng một loại:
 
    | Loại | Ví dụ | Xử lý |

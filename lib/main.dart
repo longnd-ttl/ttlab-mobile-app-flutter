@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'core/config/app_config.dart';
 import 'core/network/provider_retry.dart';
 import 'core/router/app_router.dart';
+import 'core/theme/app_theme.dart';
 import 'core/utils/app_logger.dart';
 import 'features/log_viewer/presentation/widgets/api_log_bubble.dart';
 
@@ -42,7 +43,9 @@ class MyApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Flutter Demo',
       routerConfig: ref.watch(appRouterProvider),
-      theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.deepPurple)),
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ThemeMode.light,
       builder: (context, child) => ApiLogBubble(
         navigatorKey: rootNavigatorKey,
         popupObserver: popupRouteObserver,

@@ -20,6 +20,7 @@ Thực hiện đúng thứ tự, không bỏ bước. Chi tiết từng pha nằ
    - `.agents/skills/new-feature/SKILL.md`
    - `.agents/skills/api-integration/SKILL.md`
    - `.agents/skills/riverpod-state/SKILL.md`
+   - `.agents/skills/ui-theme/SKILL.md`
    - `.agents/skills/logging/SKILL.md`
    - `.agents/skills/unit-testing/SKILL.md`
    - `.agents/skills/feature-doc/SKILL.md`

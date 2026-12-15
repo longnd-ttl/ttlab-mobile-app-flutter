@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
+
 /// The bug button that opens the API log, with a small close button on its
 /// top-right corner. Takes a [size] x [size] square.
 class ApiLogBubbleButtons extends StatelessWidget {
@@ -18,7 +20,7 @@ class ApiLogBubbleButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return SizedBox.square(
       dimension: size,
       child: Stack(
@@ -44,7 +46,7 @@ class ApiLogBubbleButtons extends StatelessWidget {
             top: 0,
             right: 0,
             child: Material(
-              color: colors.error,
+              color: colors.danger,
               shape: const CircleBorder(),
               elevation: 6,
               child: InkWell(
@@ -52,7 +54,7 @@ class ApiLogBubbleButtons extends StatelessWidget {
                 onTap: onClose,
                 child: SizedBox.square(
                   dimension: _closeSize,
-                  child: Icon(Icons.close, size: 14, color: colors.onError),
+                  child: Icon(Icons.close, size: 14, color: colors.onDanger),
                 ),
               ),
             ),
